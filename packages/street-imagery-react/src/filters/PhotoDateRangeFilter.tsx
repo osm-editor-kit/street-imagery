@@ -12,6 +12,7 @@ import {
 } from '@osm-editor-kit/street-imagery'
 import { useRef, useState, type PointerEvent } from 'react'
 import { useStreetImageryI18n } from '../i18n/StreetImageryLocaleProvider'
+import { dateChartBars } from './dateChartBars'
 import {
   DATE_SLIDER_STEP,
   HANDLE_PX,
@@ -45,6 +46,12 @@ export type PhotoDateRangeFilterProps = {
    * view before the date filter. Without it there are no marks.
    */
   capturedAt?: Iterable<number | null | undefined>
+  /**
+   * Capture times (ms) of a part of `capturedAt`, for example the photos of the chosen type. Each
+   * bar then shows this part strong at its foot and the rest subdued. Without it every bar is one
+   * colour.
+   */
+  highlightCapturedAt?: Iterable<number | null | undefined>
   /** Lines with a label at these ages in years; a click on a label shows that many years. */
   yearLines?: readonly number[]
   /** Its line is red; added to `yearLines` when it is not one of them. */
@@ -104,6 +111,7 @@ export const PhotoDateRangeFilter = ({
   value,
   onChange,
   capturedAt,
+  highlightCapturedAt,
   yearLines = DEFAULT_YEAR_LINES,
   recommendedMaxAgeYears,
   markers = [],
@@ -242,7 +250,10 @@ export const PhotoDateRangeFilter = ({
   }
 
   const bins = capturedAt ? dateSliderBins(capturedAt, scale, BINS) : []
-  const maxCount = Math.max(1, ...bins)
+  const highlightBins = highlightCapturedAt
+    ? dateSliderBins(highlightCapturedAt, scale, BINS)
+    : null
+  const bars = dateChartBars(bins, highlightBins, CHART_HEIGHT_PX)
 
   const years = [
     ...new Set(recommendedMaxAgeYears ? [...yearLines, recommendedMaxAgeYears] : yearLines),
@@ -302,27 +313,39 @@ export const PhotoDateRangeFilter = ({
             style={{ height: CHART_HEIGHT_PX, marginTop: shownMarkers.length > 0 ? 14 : 0 }}
           >
             <div aria-hidden className="absolute inset-0 flex items-end">
-              {bins.map((count, index) => {
+              {bars.map(({ count, height, highlight, highlightHeight }, index) => {
                 const start = index / BINS
                 const inRange = start + 1 / BINS > positions.from && start < positions.to
+                // With a highlight the bar is the subdued rest and its part the strong tone
+                const barTone =
+                  highlight === null
+                    ? inRange
+                      ? 'bg-slate-500'
+                      : 'bg-slate-300'
+                    : inRange
+                      ? 'bg-slate-300'
+                      : 'bg-slate-200'
                 return (
                   <div
-                    className={`flex-1 rounded-t-[1px] ${inRange ? 'bg-slate-500' : 'bg-slate-300'}`}
+                    className={`flex flex-1 flex-col justify-end overflow-hidden rounded-t-[1px] ${barTone}`}
                     // oxlint-disable-next-line react/no-array-index-key -- fixed parts of the scale
                     key={index}
-                    // Logarithmic: a few photos stay visible next to thousands. The first bar holds
-                    // everything older than the slider spans and is often by far the largest.
-                    style={{
-                      height:
-                        count === 0
-                          ? 0
-                          : Math.max(
-                              2,
-                              (Math.log1p(count) / Math.log1p(maxCount)) * CHART_HEIGHT_PX,
-                            ),
-                    }}
-                    title={count > 0 ? text.photoCount(count) : undefined}
-                  />
+                    style={{ height }}
+                    title={
+                      count === 0
+                        ? undefined
+                        : highlight === null
+                          ? text.photoCount(count)
+                          : text.photoCountOf(highlight, count)
+                    }
+                  >
+                    {highlightHeight > 0 && (
+                      <div
+                        className={inRange ? 'bg-slate-600' : 'bg-slate-400'}
+                        style={{ height: highlightHeight }}
+                      />
+                    )}
+                  </div>
                 )
               })}
             </div>

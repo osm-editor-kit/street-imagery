@@ -43,6 +43,8 @@ export type StreetImageryMessages = {
     from: string
     to: string
     photoCount: (count: number) => string
+    /** A part of a bar's photos, e.g. "12 of 340 photos". */
+    photoCountOf: (part: number, count: number) => string
   }
   /** e.g. "Start, looking along the street"; `role` is the viewpoint's label. */
   viewDirection: (role: string, kind: ViewDirection['kind']) => string
@@ -78,6 +80,8 @@ const en: StreetImageryMessages = {
     from: 'From',
     to: 'To',
     photoCount: (count) => (count === 1 ? '1 photo' : `${count.toLocaleString('en')} photos`),
+    photoCountOf: (part, count) =>
+      `${part.toLocaleString('en')} of ${count.toLocaleString('en')} ${count === 1 ? 'photo' : 'photos'}`,
   },
   viewpointRole: {
     here: 'Here',
@@ -139,6 +143,8 @@ const de: StreetImageryMessages = {
     from: 'Von',
     to: 'Bis',
     photoCount: (count) => (count === 1 ? '1 Foto' : `${count.toLocaleString('de')} Fotos`),
+    photoCountOf: (part, count) =>
+      `${part.toLocaleString('de')} von ${count.toLocaleString('de')} ${count === 1 ? 'Foto' : 'Fotos'}`,
   },
   viewpointRole: {
     here: 'Hier',
