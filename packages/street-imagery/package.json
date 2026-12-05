@@ -28,7 +28,8 @@
     "./providers/kartaview": "./src/providers/adapters/kartaview.ts",
     "./providers/mapilio": "./src/providers/adapters/mapilio.ts",
     "./providers/streetside": "./src/providers/adapters/streetside.ts",
-    "./providers/vegbilder": "./src/providers/adapters/vegbilder.ts"
+    "./providers/vegbilder": "./src/providers/adapters/vegbilder.ts",
+    "./providers/fotoshi": "./src/providers/adapters/fotoshi.ts"
   },
   "publishConfig": {
     "access": "public"
@@ -103,6 +104,10 @@
     "./providers/vegbilder": {
       "types": "./dist/providers/adapters/vegbilder.d.ts",
       "import": "./dist/providers/vegbilder.js"
+    },
+    "./providers/fotoshi": {
+      "types": "./dist/providers/adapters/fotoshi.d.ts",
+      "import": "./dist/providers/fotoshi.js"
     },
     "./package.json": "./package.json"
   }

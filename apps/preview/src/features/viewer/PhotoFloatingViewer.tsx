@@ -238,8 +238,14 @@ export const PhotoFloatingViewer = () => {
     return null
   })()
 
-  // Details of the shown photo, once its viewer has loaded it.
-  const shown = photo && viewerPhoto?.photoId === photo.photoId ? viewerPhoto : null
+  // Details of the shown photo, once its viewer has loaded it. Providers whose list API already
+  // gives creator and licence (Fotoshi) have them on the photo itself.
+  const shown =
+    photo && viewerPhoto?.photoId === photo.photoId
+      ? viewerPhoto
+      : photo?.details || photo?.creatorName
+        ? photo
+        : null
   const details = shown?.details
   const creatorName = shown?.creatorName
   // Mapillary's licence is the same for every image; Panoramax states it per photo.
