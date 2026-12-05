@@ -205,6 +205,15 @@ export {
   type OsmTags,
 } from './mapillary/osmTagKeys'
 export {
+  FOTOSHI_LEGACY_PHOTO_TAG_KEYS,
+  FOTOSHI_PHOTO_TAG_KEY,
+  FOTOSHI_PLACE_TAG_KEY,
+  fotoshiPhotoIdsOfTags,
+  fotoshiPlaceIdsOfTags,
+  hasFotoshiPhotoTag,
+  withFotoshiPhotoIds,
+} from './fotoshi/osmTags'
+export {
   bestTargetImage,
   cameraPitch,
   panoX,
