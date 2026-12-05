@@ -34,6 +34,7 @@ const PROVIDER_OPENER_IDS = [
   'vegbilder',
   'streetview',
   'lookaround',
+  'fotoshi',
 ] as const satisfies readonly ProviderId[]
 
 /** Provider ids, plus one id per configured infra3D project (`infra3d:<project uid>`). */
@@ -219,6 +220,7 @@ export const LOCATION_OPENERS: LocationOpener[] = [
   providerOpener('vegbilder'),
   streetViewOpener,
   providerOpener('lookaround'),
+  providerOpener('fotoshi'),
 ]
 
 /** All openers: the photo providers, then one per infra3D project of the config. */

@@ -123,6 +123,18 @@ export const PROVIDERS: ProviderMeta[] = [
     clickOnly: true,
   },
   {
+    id: 'fotoshi',
+    kind: 'photo',
+    label: 'Fotoshi',
+    color: '#F24E1E',
+    // Without a key Fotoshi allows 200 photos a day per network; the adapter loads z17 tiles.
+    minZoom: 17,
+    sequencesMinZoom: 17,
+    homepageUrl: 'https://fotoshi.com',
+    // Off by default: the small daily allowance should go to people who turn it on.
+    defaultEnabled: false,
+  },
+  {
     id: 'mapillary-signs',
     kind: 'mapFeature',
     label: 'Mapillary signs',

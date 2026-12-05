@@ -9,6 +9,7 @@ export default defineConfig({
     'providers/mapillary-map-features': 'src/providers/adapters/mapillary-map-features.ts',
     'providers/panoramax': 'src/providers/adapters/panoramax.ts',
     'providers/kartaview': 'src/providers/adapters/kartaview.ts',
+    'providers/fotoshi': 'src/providers/adapters/fotoshi.ts',
     'providers/mapilio': 'src/providers/adapters/mapilio.ts',
     'providers/streetside': 'src/providers/adapters/streetside.ts',
     'providers/vegbilder': 'src/providers/adapters/vegbilder.ts',

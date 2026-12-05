@@ -4,6 +4,7 @@ export {
   getPanoramaxApiBase,
   getStreetImageryConfig,
   setStreetImageryConfig,
+  type FotoshiConfig,
   type Infra3dConfig,
   type Infra3dProject,
   type StreetImageryConfig,

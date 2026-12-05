@@ -15,7 +15,7 @@ For TypeScript, also install `maplibre-gl`: the style helpers return MapLibre ex
 
 ## What it does
 
-- Talk to street-photo providers through one adapter API (Mapillary, Panoramax, KartaView, Mapilio, Bing Streetside, Vegbilder; Google Street View and Apple Look Around as links)
+- Talk to street-photo providers through one adapter API (Mapillary, Panoramax, KartaView, Mapilio, Bing Streetside, Vegbilder, Fotoshi; Google Street View and Apple Look Around as links)
 - Normalize photos, sequences, and map features into shared types
 - Fetch by map bbox or MVT tiles
 - Build GeoJSON for map layers (points, sequences, viewfields)
@@ -59,11 +59,19 @@ not bundled.
 | `…/providers/mapilio`                | `mapilioAdapter`                          |
 | `…/providers/streetside`             | `streetsideAdapter` (needs `bingMapsKey`) |
 | `…/providers/vegbilder`              | `vegbilderAdapter`                        |
+| `…/providers/fotoshi`                | `fotoshiAdapter` (see below)              |
 | `…/providers/all`                    | `ALL_PROVIDER_ADAPTERS`                   |
 
 Names, colours and zoom limits of all providers (`PROVIDERS`, `providerById`) and the "open in …"
 links (`getLocationOpeners()`) need no adapter. Google Street View and Apple Look Around have no
 adapter: they show nothing on the map.
+
+Fotoshi photos come from its public [STAC API](https://fotoshi.com/developers/stac), with
+creator, licence and heading per photo. Without a key Fotoshi allows 200 photos a day per network,
+20 per request, so the adapter loads them from zoom 17 in small tiles, and the provider is off by
+default. For more, create a developer key and point `fotoshi.apiBase` of the config to a proxy of
+yours that adds it: Fotoshi asks to keep these keys on a server. Fotoshi's places (galleries linked
+to OSM objects) are not included; their API needs such a key.
 
 ## Mapillary: images, map features, detections
 
