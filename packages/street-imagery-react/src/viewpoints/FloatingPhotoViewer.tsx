@@ -14,16 +14,30 @@ import { useStreetImageryI18n } from '../i18n/StreetImageryLocaleProvider'
 import {
   FLOATING_VIEWER_EDGE,
   clampFloatingViewerPosition,
-  growsToTheRight,
-  resizeFloatingViewerWidth,
+  resizeAnchor,
+  resizeFloatingViewer,
   type FloatingViewerResizeHandle,
 } from './floatingViewerPosition'
 import { viewSuggestionLabel } from './viewDirectionLabels'
 
-type Layout = { right: number; bottom: number; width: number; minimized: boolean }
+type Layout = {
+  right: number
+  bottom: number
+  width: number
+  minimized: boolean
+  /**
+   * Width per height of the photo, once a corner was dragged: the box then has the size it was
+   * given. Without it the photo is 4:3 and the height follows the width.
+   */
+  photoAspect?: number
+}
 
 const DEFAULT_LAYOUT: Layout = { right: 16, bottom: 32, width: 420, minimized: false }
 const MIN_WIDTH = 280
+/** The photo panels' own minimum height (`min-h-48`). */
+const MIN_PHOTO_HEIGHT = 192
+/** The photo panel in the box, whose aspect ratio a resize sets (`--street-imagery-photo-aspect`). */
+const PHOTO_SELECTOR = '[data-street-imagery-photo]'
 /** A press on a header button only moves the box from this far on; less is a click. */
 const BUTTON_DRAG_SLOP = 4
 const EDGE = FLOATING_VIEWER_EDGE
@@ -89,39 +103,47 @@ const ICONS = {
 }
 
 /**
- * Handle in a bottom corner of the box (12px radius, `rounded-xl`). Only a band along the corner's
- * edge takes the pointer, so text close to the corner stays clickable. Bottom right a thick line
- * in it shows that the box resizes; bottom left that line only shows while in use.
+ * Handle in a corner of the box (12px radius, `rounded-xl`). Only a band along the corner's edge
+ * takes the pointer, so text and buttons close to the corner stay clickable. Bottom right a thick
+ * line in it shows that the box resizes; in the other corners that line only shows while in use.
+ * A double click sets the photo back to 4:3.
  */
 const ResizeCorner = ({
   handle,
   active,
   onPointerDown,
+  onDoubleClick,
   ...dragHandlers
 }: {
   handle: FloatingViewerResizeHandle
   active: boolean
   onPointerDown: (event: PointerEvent<Element>) => void
+  onDoubleClick: () => void
   onPointerMove: (event: PointerEvent<Element>) => void
   onPointerUp: () => void
   onPointerCancel: () => void
 }) => {
-  const isRight = handle === 'bottom-right'
+  const isRight = handle.endsWith('right')
+  const isTop = handle.startsWith('top')
+  const marked = handle === 'bottom-right'
+  // drawn for the bottom right corner, mirrored for the others
   return (
     <svg
       aria-hidden
       className={[
-        'group/handle pointer-events-none absolute bottom-0 z-10 size-6 touch-none',
+        'group/handle pointer-events-none absolute z-20 size-6 touch-none',
+        isTop ? 'top-0 -scale-y-100' : 'bottom-0',
         isRight ? 'right-0' : 'left-0 -scale-x-100',
       ].join(' ')}
       fill="none"
+      onDoubleClick={onDoubleClick}
       onPointerDown={onPointerDown}
       viewBox="0 0 24 24"
       {...dragHandlers}
     >
       {/* 9px wide along the edge, up to 7.5px into the box: clear of a footer with 8px padding. */}
       <path
-        className={isRight ? 'cursor-nwse-resize' : 'cursor-nesw-resize'}
+        className={isRight === isTop ? 'cursor-nesw-resize' : 'cursor-nwse-resize'}
         d="M21 4v8a9 9 0 0 1-9 9H4"
         stroke="transparent"
         strokeWidth={9}
@@ -132,7 +154,7 @@ const ResizeCorner = ({
           'transition-colors',
           active
             ? 'text-(--resize-handle-color)'
-            : isRight
+            : marked
               ? 'text-slate-300 group-hover/viewer:text-slate-400 group-hover/handle:text-(--resize-handle-color)!'
               : 'text-transparent group-hover/handle:text-(--resize-handle-color)',
         ].join(' ')}
@@ -145,7 +167,12 @@ const ResizeCorner = ({
   )
 }
 
-const RESIZE_CORNERS: FloatingViewerResizeHandle[] = ['bottom-left', 'bottom-right']
+const RESIZE_CORNERS: FloatingViewerResizeHandle[] = [
+  'top-left',
+  'top-right',
+  'bottom-left',
+  'bottom-right',
+]
 
 const ToolbarButton = ({
   label,
@@ -349,8 +376,9 @@ export type FloatingPhotoViewerProps = {
 /**
  * Photo viewer box floating over the map. Render inside a positioned (relative) map container,
  * or anywhere with `position="fixed"`.
- * Drag the header to move; drag a bottom corner to resize (the mark in the bottom right corner
- * shows it), the top stays in place. Keys: Esc closes, [ and ] step history,
+ * Drag the header to move; drag a corner to resize (the mark in the bottom right corner shows
+ * it), the opposite corner stays in place: freely, with Shift in proportion, with Alt (Option)
+ * from the centre. Keys: Esc closes, [ and ] step history,
  * Alt + arrow left/right step along (`step`).
  */
 export const FloatingPhotoViewer = ({
@@ -402,10 +430,12 @@ export const FloatingPhotoViewer = ({
     y: number
     layout: Layout
     mode: 'move' | FloatingViewerResizeHandle
-    /** Height of the box at the start; a resize moves the bottom by what it adds, so the top stays. */
-    height: number
-    /** Width the box can take with its fixed edge where it is, without leaving the container. */
-    maxWidth: number
+    /** Size of the box at the start of a resize. */
+    size: { width: number; height: number }
+    /** The box around the photo: its size less the photo's. Null without a photo. */
+    chrome: { width: number; height: number } | null
+    /** Share of the change in height that goes to the bottom (resizeAnchor), for the effect below. */
+    anchorBottom: number
     /** Started on a header button: a click until the pointer moves. */
     onButton: boolean
   } | null>(null)
@@ -480,8 +510,9 @@ export const FloatingPhotoViewer = ({
     [isFree, layout.minimized],
   )
 
-  // The box counts from the bottom and its height follows its width: while resizing, set the
-  // bottom so that the top stays where it was, before the new height is painted.
+  // The box counts from the bottom and its height comes from its content: while resizing, set the
+  // bottom so that the side opposite the handle stays where it was, before the new height is
+  // painted.
   useLayoutEffect(
     function keepTopWhileResizing() {
       const drag = dragRef.current
@@ -493,7 +524,9 @@ export const FloatingPhotoViewer = ({
       const next = clampFloatingViewerPosition(
         {
           right: layout.right,
-          bottom: drag.layout.bottom - (box.getBoundingClientRect().height - drag.height),
+          bottom:
+            drag.layout.bottom -
+            drag.anchorBottom * (box.getBoundingClientRect().height - drag.size.height),
         },
         { width: box.offsetWidth, height: box.offsetHeight },
         container,
@@ -526,19 +559,21 @@ export const FloatingPhotoViewer = ({
             bottom: container.height - box.offsetTop - box.offsetHeight,
           }
         : layout
-    const room =
-      mode === 'move' || !container
-        ? 0
-        : growsToTheRight(mode)
-          ? start.right - EDGE
-          : container.width - start.right - start.width - EDGE
+    const size = {
+      width: box?.getBoundingClientRect().width ?? start.width,
+      height: box?.getBoundingClientRect().height ?? 0,
+    }
+    const photo = box?.querySelector(PHOTO_SELECTOR)?.getBoundingClientRect()
     dragRef.current = {
       x: event.clientX,
       y: event.clientY,
-      layout: start,
+      layout: { ...start, width: size.width },
       mode,
-      height: box?.getBoundingClientRect().height ?? 0,
-      maxWidth: start.width + Math.max(0, room),
+      size,
+      chrome: photo
+        ? { width: size.width - photo.width, height: size.height - photo.height }
+        : null,
+      anchorBottom: 0,
       onButton,
     }
     if (!onButton) {
@@ -567,18 +602,39 @@ export const FloatingPhotoViewer = ({
       setMoved(true)
     }
     const box = boxRef.current
-    if (drag.mode !== 'move') {
-      const width = resizeFloatingViewerWidth(
-        drag.mode,
-        drag.layout.width,
-        { dx, dy },
-        { minWidth: MIN_WIDTH, maxWidth: drag.maxWidth },
-      )
+    if (drag.mode !== 'move' && box) {
+      // the keys are read on every move: pressing or letting go of one switches at once
+      const keys = { proportional: event.shiftKey, fromCentre: event.altKey }
+      const anchor = resizeAnchor(drag.mode, keys.fromCentre)
+      const start = drag.layout
+      const container = containerSize(box, position)
+      // room on each side, without leaving the container
+      const room = {
+        right: Math.max(0, start.right - EDGE),
+        left: Math.max(0, container.width - start.right - drag.size.width - EDGE),
+        bottom: Math.max(0, start.bottom - EDGE),
+        top: Math.max(0, container.height - start.bottom - drag.size.height - EDGE),
+      }
+      const grow = (share: number, after: number, before: number) =>
+        share === 0.5 ? 2 * Math.min(after, before) : share === 1 ? after : before
+      // without a photo only the width changes, the height follows the content
+      const chrome = drag.chrome
+      const size = resizeFloatingViewer(drag.mode, drag.size, { dx, dy: chrome ? dy : 0 }, keys, {
+        minWidth: MIN_WIDTH,
+        maxWidth: drag.size.width + grow(anchor.right, room.right, room.left),
+        minHeight: chrome ? chrome.height + MIN_PHOTO_HEIGHT : drag.size.height,
+        maxHeight: drag.size.height + grow(anchor.bottom, room.bottom, room.top),
+      })
+      drag.anchorBottom = anchor.bottom
       // The bottom follows in `keepTopWhileResizing`, once the new height is known.
-      const right = growsToTheRight(drag.mode)
-        ? drag.layout.right - (width - drag.layout.width)
-        : drag.layout.right
-      setLayout({ ...layout, width, right })
+      setLayout({
+        ...layout,
+        width: size.width,
+        right: start.right - anchor.right * (size.width - drag.size.width),
+        ...(chrome
+          ? { photoAspect: (size.width - chrome.width) / (size.height - chrome.height) }
+          : {}),
+      })
     } else if (box) {
       const next = clampFloatingViewerPosition(
         { right: drag.layout.right - dx, bottom: drag.layout.bottom - dy },
@@ -623,6 +679,9 @@ export const FloatingPhotoViewer = ({
       style={{
         ...placement,
         width: `min(${layout.width}px, calc(100% - 1rem))`,
+        ...(layout.photoAspect
+          ? { ['--street-imagery-photo-aspect' as string]: String(layout.photoAspect) }
+          : {}),
         ['--resize-handle-color' as string]: resizeHandleColor,
       }}
     >
@@ -631,6 +690,10 @@ export const FloatingPhotoViewer = ({
           active={resizing === handle}
           handle={handle}
           key={handle}
+          onDoubleClick={() => {
+            const { photoAspect: _, ...rest } = layout
+            updateLayout(rest)
+          }}
           onPointerDown={(event) => startDrag(event, handle)}
           {...dragHandlers}
         />

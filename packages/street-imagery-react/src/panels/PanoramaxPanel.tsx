@@ -247,8 +247,10 @@ export const PanoramaxPanel = ({
 
   return (
     <div
+      data-street-imagery-photo=""
       className="relative min-h-48 overflow-hidden rounded-lg border border-slate-200 bg-slate-900"
-      style={{ aspectRatio: '4 / 3' }}
+      // a host's floating viewer may set its own aspect ratio (FloatingPhotoViewer's corners)
+      style={{ aspectRatio: 'var(--street-imagery-photo-aspect, 4 / 3)' }}
     >
       <div ref={containerRef} className="h-full w-full" />
       {attribution ? (

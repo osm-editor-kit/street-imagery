@@ -275,9 +275,11 @@ export const PanoramaxWebViewerPanel = ({
 
   return (
     <div
+      data-street-imagery-photo=""
       ref={containerRef}
       className="min-h-48 overflow-hidden rounded-lg border border-slate-200 bg-slate-900"
-      style={{ aspectRatio: '4 / 3' }}
+      // a host's floating viewer may set its own aspect ratio (FloatingPhotoViewer's corners)
+      style={{ aspectRatio: 'var(--street-imagery-photo-aspect, 4 / 3)' }}
     >
       {hideLegend ? <style>{HIDE_LEGEND_CSS}</style> : null}
       <pnx-photo-viewer

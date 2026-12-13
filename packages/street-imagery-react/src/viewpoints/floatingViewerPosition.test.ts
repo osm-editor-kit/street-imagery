@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'bun:test'
-import { clampFloatingViewerPosition, resizeFloatingViewerWidth } from './floatingViewerPosition'
+import {
+  clampFloatingViewerPosition,
+  resizeAnchor,
+  resizeFloatingViewer,
+} from './floatingViewerPosition'
 
 const box = { width: 500, height: 400 }
 const screen = { width: 1000, height: 800 }
@@ -58,29 +62,91 @@ describe('clampFloatingViewerPosition with minVisibleShare', () => {
   })
 })
 
-describe('resizeFloatingViewerWidth', () => {
-  const limits = { minWidth: 280, maxWidth: 900 }
+describe('resizeFloatingViewer', () => {
+  const limits = { minWidth: 280, maxWidth: 1000, minHeight: 200, maxHeight: 800 }
+  const start = { width: 400, height: 300 }
 
-  test('the right corner grows to the right, the left one to the left', () => {
-    expect(resizeFloatingViewerWidth('bottom-right', 400, { dx: 50, dy: 0 }, limits)).toBe(450)
-    expect(resizeFloatingViewerWidth('bottom-left', 400, { dx: -50, dy: 0 }, limits)).toBe(450)
+  test('free by default: width and height follow the pointer on their own', () => {
+    expect(resizeFloatingViewer('bottom-right', start, { dx: 50, dy: 100 }, {}, limits)).toEqual({
+      width: 450,
+      height: 400,
+    })
+    expect(resizeFloatingViewer('bottom-right', start, { dx: -100, dy: 300 }, {}, limits)).toEqual({
+      width: 300,
+      height: 600,
+    })
   })
 
-  test('dragged down, a corner grows by the photo width of that height', () => {
-    expect(resizeFloatingViewerWidth('bottom-right', 400, { dx: 10, dy: 30 }, limits)).toBe(440)
-    expect(resizeFloatingViewerWidth('bottom-left', 400, { dx: 0, dy: -30 }, limits)).toBe(360)
+  test('each corner grows away from the opposite one', () => {
+    const out = { dx: -10, dy: -20 }
+    expect(resizeFloatingViewer('top-left', start, out, {}, limits)).toEqual({
+      width: 410,
+      height: 320,
+    })
+    expect(resizeFloatingViewer('top-right', start, { dx: 10, dy: -20 }, {}, limits)).toEqual({
+      width: 410,
+      height: 320,
+    })
+    expect(resizeFloatingViewer('bottom-left', start, { dx: -10, dy: 20 }, {}, limits)).toEqual({
+      width: 410,
+      height: 320,
+    })
   })
 
-  test('stays between the minimum and the room there is', () => {
-    expect(resizeFloatingViewerWidth('bottom-right', 400, { dx: -500, dy: 0 }, limits)).toBe(280)
-    expect(resizeFloatingViewerWidth('bottom-right', 400, { dx: 900, dy: 0 }, limits)).toBe(900)
+  test('from the centre the size changes on both sides', () => {
     expect(
-      resizeFloatingViewerWidth(
+      resizeFloatingViewer('bottom-right', start, { dx: 10, dy: 20 }, { fromCentre: true }, limits),
+    ).toEqual({ width: 420, height: 340 })
+  })
+
+  test('proportional keeps the start aspect, by the axis the pointer moved further', () => {
+    expect(
+      resizeFloatingViewer(
         'bottom-right',
-        400,
-        { dx: 900, dy: 0 },
-        { ...limits, maxWidth: 100 },
+        start,
+        { dx: 40, dy: 0 },
+        { proportional: true },
+        limits,
       ),
-    ).toBe(280)
+    ).toEqual({ width: 440, height: 330 })
+    expect(
+      resizeFloatingViewer(
+        'bottom-right',
+        start,
+        { dx: 0, dy: 60 },
+        { proportional: true },
+        limits,
+      ),
+    ).toEqual({ width: 480, height: 360 })
+  })
+
+  test('stays within the limits', () => {
+    expect(resizeFloatingViewer('bottom-right', start, { dx: -500, dy: -500 }, {}, limits)).toEqual(
+      {
+        width: 280,
+        height: 200,
+      },
+    )
+    expect(resizeFloatingViewer('bottom-right', start, { dx: 900, dy: 900 }, {}, limits)).toEqual({
+      width: 1000,
+      height: 800,
+    })
+    const tall = resizeFloatingViewer(
+      'bottom-right',
+      start,
+      { dx: 0, dy: 900 },
+      { proportional: true },
+      limits,
+    )
+    // the width reaches its limit first
+    expect(tall).toEqual({ width: 1000, height: 750 })
+  })
+})
+
+describe('resizeAnchor', () => {
+  test('the side of the handle takes the change, or both halves from the centre', () => {
+    expect(resizeAnchor('top-left')).toEqual({ right: 0, bottom: 0 })
+    expect(resizeAnchor('bottom-right')).toEqual({ right: 1, bottom: 1 })
+    expect(resizeAnchor('top-right', true)).toEqual({ right: 0.5, bottom: 0.5 })
   })
 })
