@@ -19,6 +19,7 @@
     "test-run": "bun run --filter '*' test-run",
     "check": "bun run --parallel type-check lint format test-run",
     "check-ci": "bun run --parallel type-check lint-check format-check test-run",
+    "check-pre-push": "bun run --parallel type-check lint format test-run",
     "version-packages": "changeset version",
     "release": "bun run scripts/release.ts",
     "prepare": "husky"
