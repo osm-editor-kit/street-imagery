@@ -116,7 +116,7 @@ const { suggestions } = useViewSuggestions(viewpoints, { maxAgeYears: 2 })
 Render `FloatingPhotoViewer` inside a positioned map container. Photos from suggestions open in
 `StreetLevelImageryViewer` with `lookAtBearing={suggestion.direction.bearing}`.
 
-The box always stays inside its container, 8px from the edges, with its header in reach. When the container gets smaller or the content grows, the box first moves, then shrinks with its photo in proportion (down to 280px wide and a 192px high photo; then the part below the photo scrolls), and when header and photo have no room at all it minimizes. It returns to the place and size the user set once there is room again; only those are stored under `storageKey`. Moving or resizing the box while it has given way makes what is shown the new place and size. A viewer the user minimized stays minimized.
+The box always stays inside its container, 8px from the edges, with its header in reach. When the container gets smaller or the content grows, the box first moves, then shrinks with its photo in proportion (down to 280px wide and a 192px high photo; then the part below the photo scrolls), and when header and photo have no room at all it minimizes to its title and a close button. It returns to the place and size the user set once there is room again; only those are stored under `storageKey`. Moving or resizing the box while it has given way makes what is shown the new place and size. A viewer the user minimized stays minimized.
 
 A host without suggested views leaves out `suggestions`, `activeDirectionKey` and `onSelectSuggestion`; the chips are then not shown. Its own buttons and links go in `titleActions`. They keep their size next to a long title and do not start a drag.
 

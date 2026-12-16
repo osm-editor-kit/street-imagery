@@ -135,9 +135,14 @@ const sameMeasured = (a: Measured | null, b: Measured) =>
   Math.abs(a.content.chrome.height - b.content.chrome.height) < 0.1 &&
   Math.abs(a.content.barsHeight - b.content.barsHeight) < 0.1
 
-const hasStoredLayout = (storageKey: string): boolean => {
+/**
+ * Whether the user has placed the box. Minimizing it at the host's `defaultPosition` stores a
+ * layout too, with `moved: false`; layouts of older versions do not have the field.
+ */
+const wasMoved = (storageKey: string): boolean => {
   try {
-    return localStorage.getItem(storageKey) != null
+    const raw = localStorage.getItem(storageKey)
+    return raw != null && (JSON.parse(raw) as { moved?: boolean }).moved !== false
   } catch {
     return false
   }
@@ -152,9 +157,9 @@ const readLayout = (storageKey: string): Layout => {
   }
 }
 
-const writeLayout = (storageKey: string, layout: Layout) => {
+const writeLayout = (storageKey: string, layout: Layout, moved: boolean) => {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(layout))
+    localStorage.setItem(storageKey, JSON.stringify({ ...layout, moved }))
   } catch {
     // Storage may be unavailable (private mode); layout just isn't remembered.
   }
@@ -501,7 +506,7 @@ export const FloatingPhotoViewer = ({
   const [layout, setLayout] = useState<Layout>(() => readLayout(storageKey))
   const [drawerOpen, setDrawerOpen] = useState(false)
   // Until the user has moved the box (now or in an earlier visit) it sits at `defaultPosition`.
-  const [moved, setMoved] = useState(() => hasStoredLayout(storageKey))
+  const [moved, setMoved] = useState(() => wasMoved(storageKey))
   const atTopLeft = defaultPosition?.corner === 'top-left' && !moved
   const wish: FloatingViewerWish = {
     place: atTopLeft
@@ -540,7 +545,7 @@ export const FloatingPhotoViewer = ({
 
   const updateLayout = (next: Layout) => {
     setLayout(next)
-    writeLayout(storageKey, next)
+    writeLayout(storageKey, next, moved)
   }
 
   const onShortcut = useEffectEvent((event: KeyboardEvent) => {
@@ -597,21 +602,32 @@ export const FloatingPhotoViewer = ({
       // Measuring changes styles for a moment. Inside the callback that can leave sizes the observer
       // reports as "loop completed with undelivered notifications", so it runs right after.
       let timer: ReturnType<typeof setTimeout> | undefined
+      let container: Element | null = null
       const observer = new ResizeObserver(() => {
         clearTimeout(timer)
-        timer = setTimeout(measure)
+        timer = setTimeout(() => {
+          observeContainer()
+          measure()
+        })
       })
       // The box itself keeps its size when it is as high as the container and its content grows.
-      for (const element of [
-        box,
-        bodyRef.current,
-        contentRef.current,
-        containerOf(box, position),
-      ]) {
+      for (const element of [box, bodyRef.current, contentRef.current]) {
         if (element) {
           observer.observe(element)
         }
       }
+      // A box in a hidden part of the page has no container until that part is shown.
+      const observeContainer = () => {
+        const next = containerOf(box, position)
+        if (next && next !== container) {
+          if (container) {
+            observer.unobserve(container)
+          }
+          container = next
+          observer.observe(next)
+        }
+      }
+      observeContainer()
       window.addEventListener('resize', measure)
       return () => {
         observer.disconnect()
@@ -765,7 +781,7 @@ export const FloatingPhotoViewer = ({
     dragRef.current = null
     setResizing(null)
     if (wasDragged) {
-      writeLayout(storageKey, layout)
+      writeLayout(storageKey, layout, true)
     }
   }
 
@@ -781,26 +797,20 @@ export const FloatingPhotoViewer = ({
           right: minimizedOffset(wish.place.right, MINIMIZED_WIDTH),
           bottom: minimizedOffset(wish.place.bottom, MINIMIZED_HEIGHT),
         }
-  const minimizedButton = (
-    <button
-      aria-disabled={noRoom || undefined}
-      className={`${position} z-10 inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-sm font-medium shadow-lg ring-1 ring-slate-200 ${noRoom ? 'cursor-default! text-slate-500' : 'text-slate-800 hover:bg-slate-50'}`}
-      onClick={() => {
-        if (!noRoom) {
-          updateLayout({ ...layout, minimized: false })
-        }
-      }}
-      style={minimizedPlacement}
-      title={noRoom ? messages.viewer.noRoom : undefined}
-      type="button"
-    >
-      <Icon path={ICONS.expand} />
-      {title}
-    </button>
-  )
+  const pill = `${position} z-10 inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-sm font-medium shadow-lg ring-1 ring-slate-200`
 
   if (layout.minimized) {
-    return minimizedButton
+    return (
+      <button
+        className={`${pill} text-slate-800 hover:bg-slate-50`}
+        onClick={() => updateLayout({ ...layout, minimized: false })}
+        style={minimizedPlacement}
+        type="button"
+      >
+        <Icon path={ICONS.expand} />
+        {title}
+      </button>
+    )
   }
 
   // The same side as the wish, so that the box does not jump before a new size is measured.
@@ -813,7 +823,25 @@ export const FloatingPhotoViewer = ({
 
   return (
     <>
-      {noRoom ? minimizedButton : null}
+      {noRoom ? (
+        // Nothing to open here, but the viewer can still be closed.
+        <div
+          className={`${pill} text-slate-500`}
+          style={minimizedPlacement}
+          title={messages.viewer.noRoom}
+        >
+          {title}
+          <button
+            aria-label={messages.viewer.close}
+            className="-my-1 -mr-2 inline-flex size-7 shrink-0 items-center justify-center rounded-full hover:bg-slate-100 hover:text-slate-900"
+            onClick={onClose}
+            title={messages.viewer.close}
+            type="button"
+          >
+            <Icon path={ICONS.close} />
+          </button>
+        </div>
+      ) : null}
       <section
         aria-label={messages.viewer.regionLabel}
         // Without room it is only hidden: the photo keeps its view, and its size tells when it fits.
