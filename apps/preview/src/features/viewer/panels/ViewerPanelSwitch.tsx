@@ -26,7 +26,7 @@ const StreetsidePanel = lazy(() =>
   })),
 )
 
-const PSV_FLAT_PROVIDERS = new Set<ProviderId>(['kartaview', 'mapilio', 'vegbilder'])
+const PSV_FLAT_PROVIDERS = new Set<ProviderId>(['kartaview', 'mapilio', 'vegbilder', 'fotoshi'])
 
 type ViewerPanelSwitchProps = {
   photo: NormalizedPhoto

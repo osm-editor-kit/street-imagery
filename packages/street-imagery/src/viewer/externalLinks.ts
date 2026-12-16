@@ -76,6 +76,8 @@ export const providerExternalLink = (photo: NormalizedPhoto, view?: PhotoView | 
       const year = photo.viewerYear ?? new Date(photo.capturedAt ?? Date.now()).getUTCFullYear()
       return `https://vegbilder.atlas.vegvesen.no/?year=${year}&lat=${lat}&lng=${lng}&view=image&imageId=${encodeURIComponent(photo.photoId)}`
     }
+    case 'fotoshi':
+      return `https://fotoshi.com/explore?lng=${lng}&lat=${lat}&z=18&panel=gallery&view=photos&drawer=open&photo=${encodeURIComponent(photo.photoId)}`
     case 'mapillary-map-features':
     case 'mapillary-signs':
     default:
@@ -122,5 +124,7 @@ export const providerLocationLink = (
       const year = new Date().getUTCFullYear()
       return `https://vegbilder.atlas.vegvesen.no/?year=${year}&lat=${lat}&lng=${lng}`
     }
+    case 'fotoshi':
+      return `https://fotoshi.com/explore?lng=${lng}&lat=${lat}&z=${zoom}`
   }
 }

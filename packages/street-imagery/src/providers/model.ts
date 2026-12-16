@@ -9,6 +9,7 @@ export const PROVIDER_IDS = [
   'vegbilder',
   'streetview',
   'lookaround',
+  'fotoshi',
   'mapillary-signs',
   'mapillary-map-features',
 ] as const

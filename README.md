@@ -1,9 +1,9 @@
 # street-imagery
 
 Show street-level photos from many providers on a [MapLibre](https://maplibre.org/) map:
-Mapillary, Panoramax, KartaView, Mapilio, Bing Streetside, Vegbilder, and links into Google Street
-View and Apple Look Around. One adapter API for the data, React components for the map layers and
-the photo viewer.
+Mapillary, Panoramax, KartaView, Mapilio, Bing Streetside, Vegbilder, Fotoshi, and links into Google
+Street View and Apple Look Around. One adapter API for the data, React components for the map
+layers and the photo viewer.
 
 Part of the [`osm-editor-kit`](https://github.com/osm-editor-kit) family.
 

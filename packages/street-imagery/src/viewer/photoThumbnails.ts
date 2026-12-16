@@ -127,6 +127,7 @@ export const resolvePhotoFullUrl = async (photo: NormalizedPhoto): Promise<strin
       return fetchMapilioFullUrl(photo.sequenceId, photo.photoId)
     case 'kartaview':
     case 'vegbilder':
+    case 'fotoshi':
       return photo.thumbUrl ?? null
     case 'mapillary': {
       throw new Error('Not implemented yet: "mapillary" case')
@@ -185,6 +186,7 @@ export const resolvePhotoThumbnailUrl = async (photo: NormalizedPhoto): Promise<
     case 'kartaview':
     case 'streetside':
     case 'vegbilder':
+    case 'fotoshi':
       return null
     case 'mapillary-map-features':
     case 'mapillary-signs':

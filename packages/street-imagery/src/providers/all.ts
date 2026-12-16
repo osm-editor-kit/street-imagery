@@ -1,3 +1,4 @@
+import { fotoshiAdapter } from './adapters/fotoshi'
 import { kartaviewAdapter } from './adapters/kartaview'
 import { mapilioAdapter } from './adapters/mapilio'
 import { mapillaryAdapter } from './adapters/mapillary'
@@ -19,6 +20,7 @@ export const ALL_PROVIDER_ADAPTERS: ProviderAdapter[] = [
   mapilioAdapter,
   streetsideAdapter,
   vegbilderAdapter,
+  fotoshiAdapter,
   mapillarySignsAdapter,
   mapillaryMapFeaturesAdapter,
 ]
