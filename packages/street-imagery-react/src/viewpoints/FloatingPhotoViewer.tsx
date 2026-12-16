@@ -13,13 +13,19 @@ import { PhotoDate } from '../i18n/PhotoDate'
 import { useStreetImageryI18n } from '../i18n/StreetImageryLocaleProvider'
 import {
   FLOATING_VIEWER_EDGE,
+  FLOATING_VIEWER_MIN_PHOTO_HEIGHT,
+  FLOATING_VIEWER_MIN_WIDTH,
   clampFloatingViewerPosition,
+  fitFloatingViewer,
   resizeAnchor,
   resizeFloatingViewer,
+  type FloatingViewerContent,
   type FloatingViewerResizeHandle,
+  type FloatingViewerWish,
 } from './floatingViewerPosition'
 import { viewSuggestionLabel } from './viewDirectionLabels'
 
+/** Place and size the user wants; what is shown may differ (`fitFloatingViewer`). */
 type Layout = {
   right: number
   bottom: number
@@ -33,22 +39,101 @@ type Layout = {
 }
 
 const DEFAULT_LAYOUT: Layout = { right: 16, bottom: 32, width: 420, minimized: false }
-const MIN_WIDTH = 280
-/** The photo panels' own minimum height (`min-h-48`). */
-const MIN_PHOTO_HEIGHT = 192
 /** The photo panel in the box, whose aspect ratio a resize sets (`--street-imagery-photo-aspect`). */
 const PHOTO_SELECTOR = '[data-street-imagery-photo]'
-/** A press on a header button only moves the box from this far on; less is a click. */
-const BUTTON_DRAG_SLOP = 4
+/**
+ * A press on a header button only moves the box from this far on; less is a click. The same for a
+ * box that had to give way: a shaky click must not replace the place the user wants.
+ */
+const DRAG_SLOP = 4
 const EDGE = FLOATING_VIEWER_EDGE
-/** Left free for a minimized viewer at the left edge, so that it can be opened again. */
+/** Keeps a minimized viewer within reach, so that it can be opened again. */
+const minimizedOffset = (offset: number, size: string) =>
+  `clamp(${EDGE}px, ${offset}px, calc(100% - ${size}))`
 const MINIMIZED_WIDTH = '6rem'
+const MINIMIZED_HEIGHT = '2.5rem'
 
 /** The element the box moves in: the viewport for `position="fixed"`, or its positioned parent. */
+const containerOf = (box: HTMLElement, position: 'absolute' | 'fixed') => {
+  const parent = box.offsetParent
+  // `offsetParent` falls back to the body, but then the box is placed in the viewport
+  const inViewport =
+    position === 'fixed' ||
+    (parent === document.body && getComputedStyle(document.body).position === 'static')
+  return inViewport ? document.documentElement : parent
+}
+
 const containerSize = (box: HTMLElement, position: 'absolute' | 'fixed') => {
-  const container = position === 'fixed' ? document.documentElement : box.offsetParent
+  const container = containerOf(box, position)
   return { width: container?.clientWidth ?? 0, height: container?.clientHeight ?? 0 }
 }
+
+/** Natural sizes of the content in a box of `width`. Nothing of this is painted. */
+const measureContent = (
+  box: HTMLElement,
+  body: HTMLElement,
+  width: number,
+): FloatingViewerContent => {
+  const { style } = box
+  const before = { width: style.width, maxHeight: style.maxHeight, scrollTop: body.scrollTop }
+  style.width = `${width}px`
+  style.maxHeight = 'none'
+  const boxRect = box.getBoundingClientRect()
+  const photo = box.querySelector(PHOTO_SELECTOR)?.getBoundingClientRect()
+  const content = {
+    chrome: photo
+      ? { width: boxRect.width - photo.width, height: boxRect.height - photo.height }
+      : { width: 0, height: boxRect.height },
+    hasPhoto: photo !== undefined,
+    barsHeight: boxRect.height - body.getBoundingClientRect().height,
+  }
+  style.width = before.width
+  style.maxHeight = before.maxHeight
+  if (body.scrollTop !== before.scrollTop) {
+    body.scrollTop = before.scrollTop
+  }
+  return content
+}
+
+/**
+ * Container and content for `fitFloatingViewer`. Always starts from the wished width, so that the
+ * result does not depend on how the box is shown now; a narrower box may need more lines, so then
+ * its content is measured again. Null while the container is hidden.
+ */
+const measureForFit = (
+  box: HTMLElement,
+  body: HTMLElement,
+  wish: FloatingViewerWish,
+  position: 'absolute' | 'fixed',
+  minVisibleShare: number | undefined,
+) => {
+  const container = containerSize(box, position)
+  if (container.width === 0 || container.height === 0) {
+    return null
+  }
+  let width = wish.width
+  let content = measureContent(box, body, width)
+  for (let round = 0; round < 3; round++) {
+    const fitted = fitFloatingViewer(wish, content, container, minVisibleShare).width
+    if (fitted > width - 0.5) {
+      break
+    }
+    width = fitted
+    content = measureContent(box, body, width)
+  }
+  return { container, content }
+}
+
+type Measured = NonNullable<ReturnType<typeof measureForFit>>
+
+const sameMeasured = (a: Measured | null, b: Measured) =>
+  a !== null &&
+  a.content.hasPhoto === b.content.hasPhoto &&
+  a.container.width === b.container.width &&
+  a.container.height === b.container.height &&
+  Math.abs(a.content.chrome.width - b.content.chrome.width) < 0.1 &&
+  Math.abs(a.content.chrome.height - b.content.chrome.height) < 0.1 &&
+  Math.abs(a.content.barsHeight - b.content.barsHeight) < 0.1
 
 const hasStoredLayout = (storageKey: string): boolean => {
   try {
@@ -348,7 +433,10 @@ export type FloatingPhotoViewerProps = {
   footer?: ReactNode
   /** Collapsible list below the footer, e.g. other photos near the click. */
   drawer?: { label: ReactNode; content: ReactNode }
-  /** localStorage key for position, width and minimized state. */
+  /**
+   * localStorage key for position, size and minimized state, as the user set them: what the box
+   * does to fit into its container is not stored.
+   */
   storageKey?: string
   /**
    * Where the box is until the user moves it: the bottom right corner (default), or the top left
@@ -363,7 +451,9 @@ export type FloatingPhotoViewerProps = {
   /**
    * Lets the box leave its container until only this share (0–1) of its width and height shows,
    * like a free window; never over the top, where the header is. It also stays that way when the
-   * container or the box changes size. Without it the box keeps 8px from the right and bottom edge.
+   * container or the box changes size. Without it the box always stays inside, 8px from the edges:
+   * when there is less room it moves, then shrinks with its photo, then minimizes, and it returns
+   * to the place and size the user set once there is room again.
    */
   minVisibleShare?: number
   /**
@@ -378,7 +468,7 @@ export type FloatingPhotoViewerProps = {
  * or anywhere with `position="fixed"`.
  * Drag the header to move; drag a corner to resize (the mark in the bottom right corner shows
  * it), the opposite corner stays in place: freely, with Shift in proportion, with Alt (Option)
- * from the centre. Keys: Esc closes, [ and ] step history,
+ * from the centre. Keeps itself within the container (see `minVisibleShare`). Keys: Esc closes, [ and ] step history,
  * Alt + arrow left/right step along (`step`).
  */
 export const FloatingPhotoViewer = ({
@@ -413,17 +503,24 @@ export const FloatingPhotoViewer = ({
   // Until the user has moved the box (now or in an earlier visit) it sits at `defaultPosition`.
   const [moved, setMoved] = useState(() => hasStoredLayout(storageKey))
   const atTopLeft = defaultPosition?.corner === 'top-left' && !moved
-  const placement = atTopLeft
-    ? { left: defaultPosition.left ?? EDGE, top: defaultPosition.top ?? EDGE }
-    : { right: layout.right, bottom: layout.bottom }
-  // A free box can be anywhere, its much smaller minimized form must stay within reach.
-  const minimizedPlacement =
-    minVisibleShare === undefined || atTopLeft
-      ? placement
-      : {
-          right: `clamp(${EDGE}px, ${layout.right}px, calc(100% - ${MINIMIZED_WIDTH}))`,
-          bottom: Math.max(EDGE, layout.bottom),
-        }
+  const wish: FloatingViewerWish = {
+    place: atTopLeft
+      ? { left: defaultPosition.left ?? EDGE, top: defaultPosition.top ?? EDGE }
+      : { right: layout.right, bottom: layout.bottom },
+    width: layout.width,
+    photoAspect: layout.photoAspect,
+    minimized: layout.minimized,
+  }
+  const [measured, setMeasured] = useState<Measured | null>(null)
+  const [resizing, setResizing] = useState<FloatingViewerResizeHandle | null>(null)
+  // A resize has its own limits, and what it sets is the new wish: show it as it is.
+  const shown =
+    measured && !resizing
+      ? fitFloatingViewer(wish, measured.content, measured.container, minVisibleShare)
+      : null
+  const noRoom = shown !== null && shown.minimized && !layout.minimized
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
   const boxRef = useRef<HTMLElement>(null)
   const dragRef = useRef<{
     x: number
@@ -436,10 +533,10 @@ export const FloatingPhotoViewer = ({
     chrome: { width: number; height: number } | null
     /** Share of the change in height that goes to the bottom (resizeAnchor), for the effect below. */
     anchorBottom: number
-    /** Started on a header button: a click until the pointer moves. */
-    onButton: boolean
+    /** Distance the pointer moves before the drag begins; less is a click. */
+    slop: number
+    started: boolean
   } | null>(null)
-  const [resizing, setResizing] = useState<FloatingViewerResizeHandle | null>(null)
 
   const updateLayout = (next: Layout) => {
     setLayout(next)
@@ -472,42 +569,57 @@ export const FloatingPhotoViewer = ({
     return () => window.removeEventListener('keydown', onShortcut)
   }, [])
 
-  // The box counts from the bottom: growing, or a smaller window, would push its header out.
-  const keepOnScreen = useEffectEvent(() => {
+  const measure = useEffectEvent(() => {
     const box = boxRef.current
-    if (!box || atTopLeft) {
+    const body = bodyRef.current
+    if (!box || !body || resizing) {
       return
     }
-    const { right, bottom } = clampFloatingViewerPosition(
-      layout,
-      { width: box.offsetWidth, height: box.offsetHeight },
-      containerSize(box, position),
-      minVisibleShare,
-    )
-    if (right !== layout.right || bottom !== layout.bottom) {
-      setLayout({ ...layout, right, bottom })
+    const next = measureForFit(box, body, wish, position, minVisibleShare)
+    if (next && !sameMeasured(measured, next)) {
+      setMeasured(next)
     }
   })
 
-  const isFree = minVisibleShare !== undefined
+  useLayoutEffect(
+    function measureBeforePaint() {
+      measure()
+    },
+    [layout.width, layout.photoAspect, layout.minimized, atTopLeft, resizing, minVisibleShare],
+  )
+
   useEffect(
-    function followBoxAndContainerSize() {
+    function followContentAndContainerSize() {
       const box = boxRef.current
-      if (!isFree || !box) {
+      if (!box) {
         return undefined
       }
-      const observer = new ResizeObserver(() => keepOnScreen())
-      observer.observe(box)
-      if (box.offsetParent) {
-        observer.observe(box.offsetParent)
+      // Measuring changes styles for a moment. Inside the callback that can leave sizes the observer
+      // reports as "loop completed with undelivered notifications", so it runs right after.
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const observer = new ResizeObserver(() => {
+        clearTimeout(timer)
+        timer = setTimeout(measure)
+      })
+      // The box itself keeps its size when it is as high as the container and its content grows.
+      for (const element of [
+        box,
+        bodyRef.current,
+        contentRef.current,
+        containerOf(box, position),
+      ]) {
+        if (element) {
+          observer.observe(element)
+        }
       }
-      window.addEventListener('resize', keepOnScreen)
+      window.addEventListener('resize', measure)
       return () => {
         observer.disconnect()
-        window.removeEventListener('resize', keepOnScreen)
+        clearTimeout(timer)
+        window.removeEventListener('resize', measure)
       }
     },
-    [isFree, layout.minimized],
+    [position, layout.minimized],
   )
 
   // The box counts from the bottom and its height comes from its content: while resizing, set the
@@ -517,7 +629,7 @@ export const FloatingPhotoViewer = ({
     function keepTopWhileResizing() {
       const drag = dragRef.current
       const box = boxRef.current
-      if (!drag || drag.mode === 'move' || drag.onButton || !box) {
+      if (!drag || drag.mode === 'move' || !drag.started || !box) {
         return
       }
       const container = containerSize(box, position)
@@ -546,19 +658,24 @@ export const FloatingPhotoViewer = ({
     }
     // A box far off to one side may show nothing but buttons: they must move it too.
     const button = target.closest('button')
-    const onButton = button !== null
     ;(button ?? event.currentTarget).setPointerCapture(event.pointerId)
-    // The layout counts from the bottom right: take over where the box is now.
     const box = boxRef.current
-    const container = box ? containerSize(box, position) : null
-    const start =
-      atTopLeft && box && container
-        ? {
-            ...layout,
-            right: container.width - box.offsetLeft - box.offsetWidth,
-            bottom: container.height - box.offsetTop - box.offsetHeight,
-          }
-        : layout
+    // Take over what is shown: where and how large the box is now becomes the new wish.
+    const start = shown
+      ? {
+          ...layout,
+          right: shown.right,
+          bottom: shown.bottom,
+          width: shown.width,
+          photoAspect: shown.photoAspect,
+        }
+      : layout
+    const gaveWay =
+      shown !== null &&
+      (shown.right !== layout.right ||
+        shown.bottom !== layout.bottom ||
+        shown.width !== layout.width ||
+        shown.photoAspect !== layout.photoAspect)
     const size = {
       width: box?.getBoundingClientRect().width ?? start.width,
       height: box?.getBoundingClientRect().height ?? 0,
@@ -574,14 +691,8 @@ export const FloatingPhotoViewer = ({
         ? { width: size.width - photo.width, height: size.height - photo.height }
         : null,
       anchorBottom: 0,
-      onButton,
-    }
-    if (!onButton) {
-      setLayout(start)
-      setMoved(true)
-    }
-    if (mode !== 'move') {
-      setResizing(mode)
+      slop: button || gaveWay ? DRAG_SLOP : 1,
+      started: false,
     }
   }
 
@@ -592,14 +703,17 @@ export const FloatingPhotoViewer = ({
     }
     const dx = event.clientX - drag.x
     const dy = event.clientY - drag.y
-    if (drag.onButton) {
-      if (Math.hypot(dx, dy) < BUTTON_DRAG_SLOP) {
+    if (!drag.started) {
+      if (Math.hypot(dx, dy) < drag.slop) {
         return
       }
-      // With the capture the release goes to the header, so the button gets no click.
+      // With the capture the release goes to the header, so a button gets no click.
       event.currentTarget.setPointerCapture(event.pointerId)
-      drag.onButton = false
+      drag.started = true
       setMoved(true)
+      if (drag.mode !== 'move') {
+        setResizing(drag.mode)
+      }
     }
     const box = boxRef.current
     if (drag.mode !== 'move' && box) {
@@ -620,9 +734,9 @@ export const FloatingPhotoViewer = ({
       // without a photo only the width changes, the height follows the content
       const chrome = drag.chrome
       const size = resizeFloatingViewer(drag.mode, drag.size, { dx, dy: chrome ? dy : 0 }, keys, {
-        minWidth: MIN_WIDTH,
+        minWidth: FLOATING_VIEWER_MIN_WIDTH,
         maxWidth: drag.size.width + grow(anchor.right, room.right, room.left),
-        minHeight: chrome ? chrome.height + MIN_PHOTO_HEIGHT : drag.size.height,
+        minHeight: chrome ? chrome.height + FLOATING_VIEWER_MIN_PHOTO_HEIGHT : drag.size.height,
         maxHeight: drag.size.height + grow(anchor.bottom, room.bottom, room.top),
       })
       drag.anchorBottom = anchor.bottom
@@ -647,7 +761,7 @@ export const FloatingPhotoViewer = ({
   }
 
   const endDrag = () => {
-    const wasDragged = dragRef.current?.onButton === false
+    const wasDragged = dragRef.current?.started === true
     dragRef.current = null
     setResizing(null)
     if (wasDragged) {
@@ -657,151 +771,187 @@ export const FloatingPhotoViewer = ({
 
   const dragHandlers = { onPointerMove: onDrag, onPointerUp: endDrag, onPointerCancel: endDrag }
 
+  const minimizedPlacement =
+    'left' in wish.place
+      ? {
+          left: minimizedOffset(wish.place.left, MINIMIZED_WIDTH),
+          top: minimizedOffset(wish.place.top, MINIMIZED_HEIGHT),
+        }
+      : {
+          right: minimizedOffset(wish.place.right, MINIMIZED_WIDTH),
+          bottom: minimizedOffset(wish.place.bottom, MINIMIZED_HEIGHT),
+        }
+  const minimizedButton = (
+    <button
+      aria-disabled={noRoom || undefined}
+      className={`${position} z-10 inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-sm font-medium shadow-lg ring-1 ring-slate-200 ${noRoom ? 'cursor-default! text-slate-500' : 'text-slate-800 hover:bg-slate-50'}`}
+      onClick={() => {
+        if (!noRoom) {
+          updateLayout({ ...layout, minimized: false })
+        }
+      }}
+      style={minimizedPlacement}
+      title={noRoom ? messages.viewer.noRoom : undefined}
+      type="button"
+    >
+      <Icon path={ICONS.expand} />
+      {title}
+    </button>
+  )
+
   if (layout.minimized) {
-    return (
-      <button
-        className={`${position} z-10 inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-sm font-medium text-slate-800 shadow-lg ring-1 ring-slate-200 hover:bg-slate-50`}
-        onClick={() => updateLayout({ ...layout, minimized: false })}
-        style={minimizedPlacement}
-        type="button"
-      >
-        <Icon path={ICONS.expand} />
-        {title}
-      </button>
-    )
+    return minimizedButton
   }
 
+  // The same side as the wish, so that the box does not jump before a new size is measured.
+  const placement = !shown
+    ? wish.place
+    : atTopLeft
+      ? { left: shown.left, top: shown.top }
+      : { right: shown.right, bottom: shown.bottom }
+  const photoAspect = shown ? shown.photoAspect : layout.photoAspect
+
   return (
-    <section
-      aria-label={messages.viewer.regionLabel}
-      className={`group/viewer ${position} z-10 flex max-h-[calc(100%-1rem)] flex-col overflow-hidden rounded-xl bg-white shadow-xl ring-1 ring-slate-200 ${resizing ? 'select-none' : ''}`}
-      ref={boxRef}
-      style={{
-        ...placement,
-        width: `min(${layout.width}px, calc(100% - 1rem))`,
-        ...(layout.photoAspect
-          ? { ['--street-imagery-photo-aspect' as string]: String(layout.photoAspect) }
-          : {}),
-        ['--resize-handle-color' as string]: resizeHandleColor,
-      }}
-    >
-      {RESIZE_CORNERS.map((handle) => (
-        <ResizeCorner
-          active={resizing === handle}
-          handle={handle}
-          key={handle}
-          onDoubleClick={() => {
-            const { photoAspect: _, ...rest } = layout
-            updateLayout(rest)
-          }}
-          onPointerDown={(event) => startDrag(event, handle)}
-          {...dragHandlers}
-        />
-      ))}
-      <header
-        className="flex cursor-move touch-none items-center gap-1 border-b border-slate-100 px-2 py-1.5 select-none"
-        onPointerDown={(event) => startDrag(event, 'move')}
-        {...dragHandlers}
+    <>
+      {noRoom ? minimizedButton : null}
+      <section
+        aria-label={messages.viewer.regionLabel}
+        // Without room it is only hidden: the photo keeps its view, and its size tells when it fits.
+        className={`group/viewer ${position} z-10 flex max-h-[calc(100%-1rem)] flex-col overflow-hidden rounded-xl bg-white shadow-xl ring-1 ring-slate-200 ${resizing ? 'select-none' : ''} ${noRoom ? 'invisible opacity-0' : ''}`}
+        inert={noRoom}
+        ref={boxRef}
+        style={{
+          ...placement,
+          width: `min(${shown?.width ?? layout.width}px, calc(100% - 1rem))`,
+          ...(photoAspect
+            ? { ['--street-imagery-photo-aspect' as string]: String(photoAspect) }
+            : {}),
+          ['--resize-handle-color' as string]: resizeHandleColor,
+        }}
       >
-        {step ? (
-          <>
-            <ToolbarButton
-              disabled={!step.onPrevious}
-              label={step.previousLabel}
-              onClick={() => step.onPrevious?.()}
-            >
-              <Icon path={ICONS.back} />
-            </ToolbarButton>
-            <ToolbarButton
-              disabled={!step.onNext}
-              label={step.nextLabel}
-              onClick={() => step.onNext?.()}
-            >
-              <Icon path={ICONS.forward} />
-            </ToolbarButton>
-          </>
-        ) : null}
-        <div className="flex min-w-0 flex-1 items-center gap-0.5">
-          <h2 className="min-w-0 truncate px-1 text-sm font-semibold text-slate-800">{title}</h2>
-          {titleActions ? (
-            <div className="flex shrink-0 items-center gap-0.5">{titleActions}</div>
+        {RESIZE_CORNERS.map((handle) => (
+          <ResizeCorner
+            active={resizing === handle}
+            handle={handle}
+            key={handle}
+            onDoubleClick={() => {
+              const { photoAspect: _, ...rest } = layout
+              updateLayout(rest)
+            }}
+            onPointerDown={(event) => startDrag(event, handle)}
+            {...dragHandlers}
+          />
+        ))}
+        <header
+          className="flex cursor-move touch-none items-center gap-1 border-b border-slate-100 px-2 py-1.5 select-none"
+          onPointerDown={(event) => startDrag(event, 'move')}
+          {...dragHandlers}
+        >
+          {step ? (
+            <>
+              <ToolbarButton
+                disabled={!step.onPrevious}
+                label={step.previousLabel}
+                onClick={() => step.onPrevious?.()}
+              >
+                <Icon path={ICONS.back} />
+              </ToolbarButton>
+              <ToolbarButton
+                disabled={!step.onNext}
+                label={step.nextLabel}
+                onClick={() => step.onNext?.()}
+              >
+                <Icon path={ICONS.forward} />
+              </ToolbarButton>
+            </>
           ) : null}
-        </div>
-        {onBack && onForward ? (
-          <>
-            <ToolbarButton
-              disabled={!canGoBack}
-              label={messages.viewer.backInHistory}
-              onClick={onBack}
-            >
-              <Icon path={ICONS.undo} />
-            </ToolbarButton>
-            <ToolbarButton
-              disabled={!canGoForward}
-              label={messages.viewer.forwardInHistory}
-              onClick={onForward}
-            >
-              <Icon path={ICONS.redo} />
-            </ToolbarButton>
-          </>
-        ) : null}
-        <ToolbarButton
-          label={messages.viewer.minimize}
-          onClick={() => updateLayout({ ...layout, minimized: true })}
-        >
-          <Icon path={ICONS.minimize} />
-        </ToolbarButton>
-        <ToolbarButton label={messages.viewer.close} onClick={onClose}>
-          <Icon path={ICONS.close} />
-        </ToolbarButton>
-      </header>
-
-      {toolbar ? (
-        <div className="border-b border-slate-100 px-2 py-1.5">{toolbar}</div>
-      ) : suggestions.length > 0 ? (
-        <nav
-          aria-label={messages.viewer.suggestedViews}
-          className="grid grid-cols-[repeat(auto-fit,minmax(5.25rem,1fr))] gap-1 border-b border-slate-100 px-2 py-1.5"
-          title={messages.viewer.suggestedViewsHint}
-        >
-          {suggestions.map((suggestion) => (
-            <SuggestionChip
-              active={suggestion.direction.key === activeDirectionKey}
-              key={suggestion.direction.key}
-              onSelect={(candidate) => onSelectSuggestion?.(suggestion, candidate)}
-              shownPhotoId={shownPhotoId}
-              showPlace={severalViewpoints}
-              suggestion={suggestion}
-            />
-          ))}
-        </nav>
-      ) : null}
-
-      <div className="min-h-0 overflow-y-auto">
-        {status ? (
-          <p className="px-3 py-2 text-xs text-slate-500" role="status">
-            {status}
-          </p>
-        ) : null}
-        {children}
-        {footer ? <div className="px-3 py-2 text-xs text-slate-600">{footer}</div> : null}
-        {drawer ? (
-          <div className="border-t border-slate-100">
-            <button
-              aria-expanded={drawerOpen}
-              className="flex w-full items-center justify-between px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-              onClick={() => setDrawerOpen((open) => !open)}
-              type="button"
-            >
-              {drawer.label}
-              <span aria-hidden className={drawerOpen ? 'inline-flex rotate-90' : 'inline-flex'}>
-                <Icon className="size-3.5" path={ICONS.forward} />
-              </span>
-            </button>
-            {drawerOpen ? <div className="px-2 pb-2">{drawer.content}</div> : null}
+          <div className="flex min-w-0 flex-1 items-center gap-0.5">
+            <h2 className="min-w-0 truncate px-1 text-sm font-semibold text-slate-800">{title}</h2>
+            {titleActions ? (
+              <div className="flex shrink-0 items-center gap-0.5">{titleActions}</div>
+            ) : null}
           </div>
+          {onBack && onForward ? (
+            <>
+              <ToolbarButton
+                disabled={!canGoBack}
+                label={messages.viewer.backInHistory}
+                onClick={onBack}
+              >
+                <Icon path={ICONS.undo} />
+              </ToolbarButton>
+              <ToolbarButton
+                disabled={!canGoForward}
+                label={messages.viewer.forwardInHistory}
+                onClick={onForward}
+              >
+                <Icon path={ICONS.redo} />
+              </ToolbarButton>
+            </>
+          ) : null}
+          <ToolbarButton
+            label={messages.viewer.minimize}
+            onClick={() => updateLayout({ ...layout, minimized: true })}
+          >
+            <Icon path={ICONS.minimize} />
+          </ToolbarButton>
+          <ToolbarButton label={messages.viewer.close} onClick={onClose}>
+            <Icon path={ICONS.close} />
+          </ToolbarButton>
+        </header>
+
+        {toolbar ? (
+          <div className="border-b border-slate-100 px-2 py-1.5">{toolbar}</div>
+        ) : suggestions.length > 0 ? (
+          <nav
+            aria-label={messages.viewer.suggestedViews}
+            className="grid grid-cols-[repeat(auto-fit,minmax(5.25rem,1fr))] gap-1 border-b border-slate-100 px-2 py-1.5"
+            title={messages.viewer.suggestedViewsHint}
+          >
+            {suggestions.map((suggestion) => (
+              <SuggestionChip
+                active={suggestion.direction.key === activeDirectionKey}
+                key={suggestion.direction.key}
+                onSelect={(candidate) => onSelectSuggestion?.(suggestion, candidate)}
+                shownPhotoId={shownPhotoId}
+                showPlace={severalViewpoints}
+                suggestion={suggestion}
+              />
+            ))}
+          </nav>
         ) : null}
-      </div>
-    </section>
+
+        <div className="min-h-0 overflow-x-hidden overflow-y-auto" ref={bodyRef}>
+          <div ref={contentRef}>
+            {status ? (
+              <p className="px-3 py-2 text-xs text-slate-500" role="status">
+                {status}
+              </p>
+            ) : null}
+            {children}
+            {footer ? <div className="px-3 py-2 text-xs text-slate-600">{footer}</div> : null}
+            {drawer ? (
+              <div className="border-t border-slate-100">
+                <button
+                  aria-expanded={drawerOpen}
+                  className="flex w-full items-center justify-between px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  onClick={() => setDrawerOpen((open) => !open)}
+                  type="button"
+                >
+                  {drawer.label}
+                  <span
+                    aria-hidden
+                    className={drawerOpen ? 'inline-flex rotate-90' : 'inline-flex'}
+                  >
+                    <Icon className="size-3.5" path={ICONS.forward} />
+                  </span>
+                </button>
+                {drawerOpen ? <div className="px-2 pb-2">{drawer.content}</div> : null}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </section>
+    </>
   )
 }

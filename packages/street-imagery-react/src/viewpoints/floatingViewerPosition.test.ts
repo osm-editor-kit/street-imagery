@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import {
   clampFloatingViewerPosition,
+  fitFloatingViewer,
   resizeAnchor,
   resizeFloatingViewer,
+  type FloatingViewerWish,
 } from './floatingViewerPosition'
 
 const box = { width: 500, height: 400 }
@@ -16,11 +18,20 @@ describe('clampFloatingViewerPosition without minVisibleShare', () => {
     })
   })
 
-  test('has no limit on the other sides', () => {
+  test('and from the left and top edge', () => {
     expect(clampFloatingViewerPosition({ right: 5000, bottom: 5000 }, box, screen)).toEqual({
-      right: 5000,
-      bottom: 5000,
+      right: 492,
+      bottom: 392,
     })
+  })
+
+  test('the top edge wins for a box taller than the container', () => {
+    const { bottom } = clampFloatingViewerPosition(
+      { right: 8, bottom: 8 },
+      { width: 500, height: 900 },
+      screen,
+    )
+    expect(screen.height - bottom - 900).toBe(8)
   })
 })
 
@@ -148,5 +159,134 @@ describe('resizeAnchor', () => {
     expect(resizeAnchor('top-left')).toEqual({ right: 0, bottom: 0 })
     expect(resizeAnchor('bottom-right')).toEqual({ right: 1, bottom: 1 })
     expect(resizeAnchor('top-right', true)).toEqual({ right: 0.5, bottom: 0.5 })
+  })
+})
+
+describe('fitFloatingViewer', () => {
+  // 416 × 400 with a photo of 400 × 300
+  const wish: FloatingViewerWish = {
+    place: { right: 100, bottom: 300 },
+    width: 416,
+    minimized: false,
+  }
+  const content = { chrome: { width: 16, height: 100 }, hasPhoto: true, barsHeight: 40 }
+  const fit = (
+    container: { width: number; height: number },
+    changes: Partial<FloatingViewerWish> = {},
+    minVisibleShare?: number,
+  ) => fitFloatingViewer({ ...wish, ...changes }, content, container, minVisibleShare)
+
+  test('1: shows the wish where there is room, and does not change it', () => {
+    const before = structuredClone(wish)
+    expect(fit(screen)).toEqual({
+      right: 100,
+      bottom: 300,
+      left: 484,
+      top: 100,
+      width: 416,
+      height: 400,
+      minimized: false,
+    })
+    fit({ width: 300, height: 300 })
+    expect(wish).toEqual(before)
+  })
+
+  test('2: moves first, only as far as needed', () => {
+    expect(fit({ width: 1000, height: 600 })).toMatchObject({
+      right: 100,
+      top: 8,
+      bottom: 192,
+      width: 416,
+      height: 400,
+    })
+    expect(fit({ width: 480, height: 800 })).toMatchObject({ left: 8, right: 56, width: 416 })
+  })
+
+  test('2: then shrinks with the photo in proportion', () => {
+    const shown = fit({ width: 1000, height: 341 })
+    expect(shown).toMatchObject({ top: 8, bottom: 8, height: 325, width: 316, minimized: false })
+    expect(shown.photoAspect).toBeCloseTo(4 / 3)
+    const narrow = fit({ width: 332, height: 800 })
+    expect(narrow).toMatchObject({ left: 8, right: 8, width: 316, height: 325 })
+  })
+
+  test('2: at the minimum width only the height still shrinks', () => {
+    const shown = fit({ width: 1000, height: 308 }, { width: 280, photoAspect: 1 / 2 })
+    expect(shown).toMatchObject({ width: 280, height: 292 })
+    expect(shown.photoAspect).toBeCloseTo(264 / 192)
+  })
+
+  test('2: a shrunk box stays at the side it was nearer to', () => {
+    const container = { width: 1000, height: 341 }
+    expect(fit(container, { place: { right: 20, bottom: 8 } }).right).toBe(20)
+    expect(fit(container, { place: { right: 564, bottom: 8 } }).left).toBe(20)
+  })
+
+  test('3: is back at the wish once there is room again', () => {
+    const before = fit(screen)
+    fit({ width: 300, height: 320 })
+    expect(fit(screen)).toEqual(before)
+  })
+
+  test('4: what is shown, taken as the new wish, is shown unchanged', () => {
+    const container = { width: 700, height: 341 }
+    const { right, bottom, width, photoAspect, ...rest } = fit(container)
+    const again = fit(container, { place: { right, bottom }, width, photoAspect })
+    expect(again.width).toBeCloseTo(width)
+    expect(again.height).toBeCloseTo(rest.height)
+    expect(again.right).toBeCloseTo(right)
+    expect(again.bottom).toBeCloseTo(bottom)
+  })
+
+  test('5: minimized only when header and smallest photo have no room', () => {
+    // 40 + 192 + 2 × 8
+    expect(fit({ width: 1000, height: 248 })).toMatchObject({ minimized: false, top: 8 })
+    expect(fit({ width: 1000, height: 247 }).minimized).toBe(true)
+    expect(fit({ width: 296, height: 800 }).minimized).toBe(false)
+    expect(fit({ width: 295, height: 800 }).minimized).toBe(true)
+  })
+
+  test('5: minimized by the user stays minimized', () => {
+    expect(fit(screen, { minimized: true }).minimized).toBe(true)
+  })
+
+  test('5: long content without a photo scrolls instead of minimizing', () => {
+    const list = { chrome: { width: 0, height: 900 }, hasPhoto: false, barsHeight: 40 }
+    expect(fitFloatingViewer(wish, list, { width: 1000, height: 400 })).toMatchObject({
+      top: 8,
+      height: 384,
+      minimized: false,
+    })
+  })
+
+  test('6: a stored place of a larger screen comes back inside', () => {
+    expect(fit({ width: 500, height: 500 }, { place: { right: 1500, bottom: 900 } })).toMatchObject(
+      { left: 8, top: 8, width: 416 },
+    )
+  })
+
+  test('6: content that grows pushes the box down, then shrinks the photo', () => {
+    const grow = (height: number) =>
+      fitFloatingViewer(wish, { ...content, chrome: { width: 16, height } }, screen)
+    expect(grow(250)).toMatchObject({ top: 8, bottom: 242, width: 416 })
+    expect(grow(550)).toMatchObject({ top: 8, bottom: 8, height: 784 })
+    expect(grow(550).width).toBeLessThan(416)
+  })
+
+  test('6: a top-left default moves and shrinks too', () => {
+    const place = { left: 20, top: 30 }
+    expect(fit(screen, { place })).toMatchObject({ left: 20, top: 30, width: 416 })
+    expect(fit({ width: 430, height: 420 }, { place })).toMatchObject({ left: 8, width: 414 })
+    expect(fit({ width: 1000, height: 420 }, { place })).toMatchObject({ left: 20, top: 12 })
+    expect(fit(screen, { place: { left: 0, top: 0 } })).toMatchObject({ left: 0, top: 0 })
+  })
+
+  test('with minVisibleShare it hangs out, keeps its size and is never minimized', () => {
+    expect(fit(screen, { place: { right: -200, bottom: 300 } }, 0.2).right).toBe(-200)
+    expect(fit({ width: 1000, height: 200 }, {}, 0.2)).toMatchObject({
+      top: 0,
+      width: 416,
+      minimized: false,
+    })
   })
 })

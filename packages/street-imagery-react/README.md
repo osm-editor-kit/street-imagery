@@ -116,6 +116,8 @@ const { suggestions } = useViewSuggestions(viewpoints, { maxAgeYears: 2 })
 Render `FloatingPhotoViewer` inside a positioned map container. Photos from suggestions open in
 `StreetLevelImageryViewer` with `lookAtBearing={suggestion.direction.bearing}`.
 
+The box always stays inside its container, 8px from the edges, with its header in reach. When the container gets smaller or the content grows, the box first moves, then shrinks with its photo in proportion (down to 280px wide and a 192px high photo; then the part below the photo scrolls), and when header and photo have no room at all it minimizes. It returns to the place and size the user set once there is room again; only those are stored under `storageKey`. Moving or resizing the box while it has given way makes what is shown the new place and size. A viewer the user minimized stays minimized.
+
 A host without suggested views leaves out `suggestions`, `activeDirectionKey` and `onSelectSuggestion`; the chips are then not shown. Its own buttons and links go in `titleActions`. They keep their size next to a long title and do not start a drag.
 
 For a free window over the whole page, use the viewport as container and let the box leave it until a share of it shows:
@@ -126,7 +128,7 @@ For a free window over the whole page, use the viewport as container and let the
 </FloatingPhotoViewer>
 ```
 
-`position="fixed"` (default `absolute`) needs an ancestor without `transform` or `filter`, and a stacking order that puts the box above the page. `minVisibleShare` (0–1) never lets the box go over the top edge, because the header is what moves it. The limit also holds when the box or the container changes size, and a minimized viewer stays within reach. Without `minVisibleShare` the box keeps 8px from the right and bottom edge.
+`position="fixed"` (default `absolute`) needs an ancestor without `transform` or `filter`, and a stacking order that puts the box above the page. `minVisibleShare` (0–1) never lets the box go over the top edge, because the header is what moves it. The limit also holds when the box or the container changes size, and a minimized viewer stays within reach. Such a box is only moved: it does not shrink its photo or minimize by itself. Without `minVisibleShare` the box stays inside completely, as described above.
 
 To ask "who sees this spot" instead of "what looks north here", use `usePhotosLookingAt`: flat photos within `maxDistanceMeters` (50) whose heading points at the place within `maxFlatAngleDeg` (35), and 360° photos within the distance, best first. Each candidate has `bearingToPlace`.
 

@@ -15,6 +15,8 @@ export type StreetImageryMessages = {
     backInHistory: string
     forwardInHistory: string
     minimize: string
+    /** Tooltip of the minimized viewer while its container is too small to open it. */
+    noRoom: string
     close: string
     suggestedViews: string
     suggestedViewsHint: string
@@ -57,6 +59,7 @@ const en: StreetImageryMessages = {
     backInHistory: 'Back in history ([)',
     forwardInHistory: 'Forward in history (])',
     minimize: 'Minimize',
+    noRoom: 'Not enough room. Opens again once there is.',
     close: 'Close (Esc)',
     suggestedViews: 'Suggested views',
     suggestedViewsHint: 'Suggested views: where the photo is taken from, and which way it looks',
@@ -118,6 +121,7 @@ const de: StreetImageryMessages = {
     backInHistory: 'Zurück im Verlauf ([)',
     forwardInHistory: 'Vor im Verlauf (])',
     minimize: 'Minimieren',
+    noRoom: 'Zu wenig Platz. Öffnet sich wieder, sobald genug Platz ist.',
     close: 'Schließen (Esc)',
     suggestedViews: 'Vorgeschlagene Blicke',
     suggestedViewsHint:
