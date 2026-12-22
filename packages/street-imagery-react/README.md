@@ -21,6 +21,7 @@ Peer dependencies to install as well: `@osm-editor-kit/street-imagery`, `react`,
 - Lazy viewer panels: Mapillary and Panoramax photos in one viewer (`mapillary-js`)
 - Helpers for selection, thumbnails, and easing the map to a photo
 - Viewpoints + floating photo viewer: suggested views per direction, history, map layer
+- One open photo from the URL in a floating viewer, a hint while picking a place on the map, provider logos
 - Date range slider, photo details dialog, look at a place and outline detections, texts in English and German
 
 ## Usage
@@ -178,6 +179,39 @@ const [view, setView] = useState<PhotoView | null>(null)
 @source '../node_modules/@osm-editor-kit/street-imagery-react';
 ```
 
+## One open photo, kept in the URL
+
+For a host that keeps the open photo as `{ provider, id, sequence? }`, without suggested views and history. `StreetImageryPhotoViewer` is the floating viewer with a footer: date, creator, licence, and a link to the photo on the provider's site. Render it next to `<Map>`, in a positioned box of the same size, inside a react-map-gl `MapProvider`.
+
+```tsx
+import { useShownStreetImageryPhoto } from '@osm-editor-kit/street-imagery-react'
+import { StreetImageryPhotoViewer } from '@osm-editor-kit/street-imagery-react/viewer'
+
+;<StreetImageryPhotoViewer
+  mapId="main"
+  zoom={map.zoom} // the zoom the photo layers get, so that both share their requests
+  providers={providers} // providers that are on the map
+  photo={photo} // nothing is shown without it
+  onPhotoChange={setPhoto} // the viewer moved on, or `undefined`: it was closed
+  date={date} // optional: the link to Mapillary opens with this filter
+  storageKey="my-app-photo-viewer"
+  linkClassName="text-blue-700 hover:underline"
+/>
+
+// In the map: the same photo with its position, for its marker and view cone
+const { photo: selectedPhoto } = useShownStreetImageryPhoto({
+  mapId: 'main',
+  zoom,
+  providers,
+  photo,
+})
+```
+
+- The photo's data comes from the photos on the map or from the viewer. A Mapillary photo that is in neither (a shared link) is looked up by its id. A Panoramax photo only shows once the map has loaded it.
+- When the viewer moves on to another photo, the map pans there.
+- `bodyClassName`, `footerClassName` and `linkClassName` replace the default classes. `defaultPosition`, `position`, `minVisibleShare`, `resizeHandleColor`, `storageKey` and `titleActions` go to `FloatingPhotoViewer`.
+- A schema for the whole state (providers, style, dates, photo type, open photo) as one URL param is in `@osm-editor-kit/street-imagery/url-param`. Its `photo` fits here when the providers of the schema are `mapillary` and `panoramax`; the viewer shows no others.
+
 ## Look at a place, outline detections
 
 ```tsx
@@ -258,6 +292,17 @@ const { photos } = useAllProviderPhotos(providers, bbox, zoom) // no date: all p
 
 A click or tap on the chart moves the nearer handle to that exact place, and a press on the chart can go on as a drag. Handles on the same spot come apart in the direction of the drag. Handles stay separate targets for mouse and touch, at least 44px high and wide, and a vertical swipe on a phone scrolls the page. A handle at its end means no limit, so the left end also shows photos older than the slider spans (`maxYears`, default 10). The scale itself is in the core package (`dateSliderPosition`, `dateSliderBins`, …) for a host that draws its own chart. The texts are in `messages.dateFilter`.
 
+`useStreetImageryCapturedAt` gives the marks from the data the photo layers load for the same `zoom`: the capture times of the photos in view or, zoomed out where no photos are loaded, of the track lines. `counts` says which, for the words in the tooltips. It does not know the layers' `minZoom` option: below that zoom it still loads Panoramax lines.
+
+```tsx
+const { capturedAt, counts } = useStreetImageryCapturedAt({
+  mapId: 'main',
+  zoom,
+  providers,
+  photoType,
+})
+```
+
 ## Language
 
 Texts and dates are English by default. `StreetImageryLocaleProvider` sets `locale` (`'en'` or `'de'`) and can replace single texts with `messages`.
@@ -293,7 +338,33 @@ const { toggle, disarm } = useLocationPickActions()
 </Map>
 ```
 
+`LocationPickOverlay` is a ready hint for the armed state, with a cancel button and a ring that follows the pointer. Render it next to `<Map>`, in a positioned box of the same size:
+
+```tsx
+<LocationPickOverlay
+  mapId="main"
+  hintClassName="gap-2 rounded-md bg-blue-700 py-1.5 pr-1.5 pl-3 text-sm text-white"
+  ringClassName="border-2 border-blue-600 bg-blue-500/20"
+/>
+```
+
+`className` (stacking order), `hintPositionClassName`, `hintClassName`, `cancelClassName` and `ringClassName` replace the default classes, `ringSize` is the diameter in px. The texts are in `messages.locationPick`.
+
 The map's own click handlers still run; skip them while `armed` is set if the click should only open the place. When the place is known already (a selected feature), call `openLocationInNewTab` directly instead.
+
+## Logos (optional)
+
+Logos of Mapillary, Panoramax, Google Street View, Apple Look Around and infra3D, in their own entry. They are part of the JavaScript, so no loader for SVG files is needed.
+
+```tsx
+import { StreetImageryLogo } from '@osm-editor-kit/street-imagery-react/logos'
+
+;<StreetImageryLogo id={opener.id} className="size-5" mono={pressed} />
+```
+
+`id` is a provider or location opener id; ids without a logo render nothing. `mono` is for coloured buttons: Mapillary and infra3D turn black. Look Around always has the text colour, the others keep theirs. The logos have no text alternative, so name the service on the button. `STREET_IMAGERY_LOGO_URLS` has the image URLs. They are `data:` URLs: a content security policy needs `img-src data:`.
+
+The logos are trademarks of their owners. The Look Around drawing is from [Phosphor Icons](https://phosphoricons.com) (MIT), the Panoramax logo from `@panoramax/web-viewer` (MIT).
 
 ## Photo details dialog (optional)
 

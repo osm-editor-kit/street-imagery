@@ -9,7 +9,7 @@ export {
   type PhotoFilter,
 } from './StreetLevelImagerySourcesAndLayers'
 export { StreetLevelImageryViewCone, VIEW_SHAPE_FILL_OPACITY } from './StreetLevelImageryViewCone'
-export type { StreetImageryPhotoSelection } from './types'
+export type { StreetImageryPhotoRef, StreetImageryPhotoSelection } from './types'
 export {
   queryStreetImageryFeatures,
   streetImageryInteractiveLayerIds,
@@ -23,6 +23,14 @@ export {
   useProviderPhotos,
   useProviderSequences,
 } from './hooks/useProviderData'
+export {
+  useShownStreetImageryPhoto,
+  type ShownStreetImageryPhotoOptions,
+} from './single-photo/useShownStreetImageryPhoto'
+export {
+  useStreetImageryCapturedAt,
+  type StreetImageryCapturedAtOptions,
+} from './hooks/useStreetImageryCapturedAt'
 export { usePhotoFullUrl, usePhotoThumbnail } from './hooks/usePhotoThumbnails'
 export {
   useViewerActions,
@@ -63,7 +71,8 @@ export {
   type PhotosLookingAtOptions,
   type PhotosLookingAtResult,
 } from './viewpoints/usePhotosLookingAt'
-// `StreetLevelImageryViewer`: see the `viewer` entry. `MapillaryPanel`, `PanoramaxPanel`,
+// `StreetLevelImageryViewer`, `StreetImageryPhotoViewer`: see the `viewer` entry.
+// `StreetImageryLogo`: see the `logos` entry. `MapillaryPanel`, `PanoramaxPanel`,
 // `turnMapillaryViewerTo` …: see the `viewer-panels` entry.
 export type { MapillaryLookAt, MapillaryViewerOutline } from './mapillary/lookAt'
 export {
@@ -73,6 +82,7 @@ export {
   useSelectedMapillaryFeature,
 } from './mapillary/useMapillaryFeatures'
 export { LocationPickOnMap, type LocationPickOnMapProps } from './openers/LocationPickOnMap'
+export { LocationPickOverlay, type LocationPickOverlayProps } from './openers/LocationPickOverlay'
 export { useArmedLocationOpenerId, useLocationPickActions } from './openers/useLocationPickStore'
 export {
   SelectedMapFeatureLayer,

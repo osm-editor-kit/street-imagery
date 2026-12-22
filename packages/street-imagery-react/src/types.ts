@@ -5,3 +5,10 @@ export type StreetImageryPhotoSelection = {
   sequenceId: string
   photoId: string
 }
+
+/** The open photo as a host keeps it, e.g. in the URL. Providers: those with a viewer. */
+export type StreetImageryPhotoRef = {
+  provider: 'mapillary' | 'panoramax'
+  id: string
+  sequence?: string | undefined
+}

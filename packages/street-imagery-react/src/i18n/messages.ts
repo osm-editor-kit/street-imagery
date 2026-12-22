@@ -18,11 +18,20 @@ export type StreetImageryMessages = {
     /** Tooltip of the minimized viewer while its container is too small to open it. */
     noRoom: string
     close: string
+    /** Link to the shown photo on the provider's site, e.g. "Open in Mapillary". */
+    openIn: (provider: string) => string
     suggestedViews: string
     suggestedViewsHint: string
     noPhoto: (label: string) => string
     noMatchingPhoto: (label: string) => string
     nextPhotoOfView: (label: string) => string
+  }
+  /** The hint while a click on the map opens the place in another service. */
+  locationPick: {
+    /** The text around the service's name, which is shown bold between the two. */
+    hintBefore: string
+    hintAfter: string
+    cancel: string
   }
   viewpointRole: Record<ViewpointRole, string>
   /** Eight compass points, clockwise from north: N, NE, E, SE, S, SW, W, NW. */
@@ -61,11 +70,17 @@ const en: StreetImageryMessages = {
     minimize: 'Minimize',
     noRoom: 'Not enough room. Opens again once there is.',
     close: 'Close (Esc)',
+    openIn: (provider) => `Open in ${provider}`,
     suggestedViews: 'Suggested views',
     suggestedViewsHint: 'Suggested views: where the photo is taken from, and which way it looks',
     noPhoto: (label) => `${label} (no photo)`,
     noMatchingPhoto: (label) => `${label}: no matching photo`,
     nextPhotoOfView: (label) => `${label} — click for the next photo`,
+  },
+  locationPick: {
+    hintBefore: 'Click on the map to open the place in ',
+    hintAfter: '.',
+    cancel: 'Cancel (Esc)',
   },
   unknownDate: 'Unknown date',
   dateFilter: {
@@ -123,12 +138,18 @@ const de: StreetImageryMessages = {
     minimize: 'Minimieren',
     noRoom: 'Zu wenig Platz. Öffnet sich wieder, sobald genug Platz ist.',
     close: 'Schließen (Esc)',
+    openIn: (provider) => `In ${provider} öffnen`,
     suggestedViews: 'Vorgeschlagene Blicke',
     suggestedViewsHint:
       'Vorgeschlagene Blicke: von wo das Foto aufgenommen ist und wohin es schaut',
     noPhoto: (label) => `${label} (kein Foto)`,
     noMatchingPhoto: (label) => `${label}: kein passendes Foto`,
     nextPhotoOfView: (label) => `${label} — klicken für das nächste Foto`,
+  },
+  locationPick: {
+    hintBefore: 'Auf die Karte klicken, um den Ort in ',
+    hintAfter: ' zu öffnen.',
+    cancel: 'Abbrechen (Esc)',
   },
   unknownDate: 'Datum unbekannt',
   dateFilter: {

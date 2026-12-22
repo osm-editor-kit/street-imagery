@@ -20,6 +20,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./logos": "./src/logos/index.ts",
     "./photo-details": "./src/photo-details/index.ts",
     "./viewer": "./src/viewer/index.ts",
     "./viewer-panels": "./src/viewer-panels/index.ts",
@@ -81,6 +82,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./logos": {
+      "types": "./dist/logos/index.d.ts",
+      "import": "./dist/logos.js"
     },
     "./photo-details": {
       "types": "./dist/photo-details/index.d.ts",

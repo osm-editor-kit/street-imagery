@@ -32,6 +32,7 @@ const mergeMessages = (
         unknownDate: overrides.unknownDate ?? base.unknownDate,
         dateFilter: { ...base.dateFilter, ...overrides.dateFilter },
         viewer: { ...base.viewer, ...overrides.viewer },
+        locationPick: { ...base.locationPick, ...overrides.locationPick },
         viewpointRole: { ...base.viewpointRole, ...overrides.viewpointRole },
         compass: overrides.compass?.length === 8 ? overrides.compass : base.compass,
         viewDirection: overrides.viewDirection ?? base.viewDirection,

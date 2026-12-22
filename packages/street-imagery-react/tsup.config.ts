@@ -28,6 +28,7 @@ const reactCompiler: NonNullable<Options['esbuildPlugins']>[number] = {
 export default defineConfig({
   entry: {
     index: 'src/index.ts',
+    logos: 'src/logos/index.ts',
     'photo-details': 'src/photo-details/index.ts',
     viewer: 'src/viewer/index.ts',
     'viewer-panels': 'src/viewer-panels/index.ts',
@@ -50,6 +51,8 @@ export default defineConfig({
     'react-map-gl',
     'zustand',
   ],
+  // The logos are part of the JavaScript: hosts need no loader for SVG files.
+  loader: { '.svg': 'dataurl' },
   esbuildPlugins: [reactCompiler],
   esbuildOptions(options) {
     options.jsx = 'automatic'
