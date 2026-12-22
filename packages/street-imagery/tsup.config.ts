@@ -12,6 +12,7 @@ export default defineConfig({
     'providers/mapilio': 'src/providers/adapters/mapilio.ts',
     'providers/streetside': 'src/providers/adapters/streetside.ts',
     'providers/vegbilder': 'src/providers/adapters/vegbilder.ts',
+    'url-param': 'src/url-param/index.ts',
   },
   splitting: true,
   format: ['esm'],
@@ -19,5 +20,5 @@ export default defineConfig({
   clean: true,
   treeshake: true,
   sourcemap: false,
-  external: ['@mapbox/vector-tile', 'pbf', 'maplibre-gl', 'date-fns', /^date-fns\//],
+  external: ['@mapbox/vector-tile', 'pbf', 'maplibre-gl', 'date-fns', /^date-fns\//, /^zod/],
 })

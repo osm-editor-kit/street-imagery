@@ -28,7 +28,8 @@
     "./providers/kartaview": "./src/providers/adapters/kartaview.ts",
     "./providers/mapilio": "./src/providers/adapters/mapilio.ts",
     "./providers/streetside": "./src/providers/adapters/streetside.ts",
-    "./providers/vegbilder": "./src/providers/adapters/vegbilder.ts"
+    "./providers/vegbilder": "./src/providers/adapters/vegbilder.ts",
+    "./url-param": "./src/url-param/index.ts"
   },
   "publishConfig": {
     "access": "public"
@@ -53,13 +54,18 @@
     "maplibre-gl": "^6.7.0",
     "tsup": "^8.5.1",
     "typescript": "^7.0.0",
-    "vite": "^8.4.0"
+    "vite": "^8.4.0",
+    "zod": "^4.6.5"
   },
   "peerDependencies": {
-    "maplibre-gl": "^6"
+    "maplibre-gl": "^6",
+    "zod": "^3 || ^4"
   },
   "peerDependenciesMeta": {
     "maplibre-gl": {
+      "optional": true
+    },
+    "zod": {
       "optional": true
     }
   },
@@ -103,6 +109,10 @@
     "./providers/vegbilder": {
       "types": "./dist/providers/adapters/vegbilder.d.ts",
       "import": "./dist/providers/vegbilder.js"
+    },
+    "./url-param": {
+      "types": "./dist/url-param/index.d.ts",
+      "import": "./dist/url-param.js"
     },
     "./package.json": "./package.json"
   }

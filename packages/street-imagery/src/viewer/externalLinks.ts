@@ -1,5 +1,5 @@
 import { getPanoramaxApiBase } from '../config'
-import { assertIsoDate } from '../filters/searchFilters'
+import { assertIsoDate, normalizeDateRange, type DateRange } from '../filters/searchFilters'
 import { lookAroundDeepLink } from '../providers/adapters/lookaround'
 import type { NormalizedPhoto, ProviderId } from '../providers/model'
 
@@ -38,12 +38,32 @@ const mapillaryViewParams = ({ x, y, zoom }: Extract<PhotoView, { providerId: 'm
 const panoramaxXyz = ({ heading, pitch, zoom }: Extract<PhotoView, { providerId: 'panoramax' }>) =>
   `${round(heading, 2)}/${round(pitch, 2)}/${Math.round(zoom)}`
 
+export type ProviderExternalLinkOptions = {
+  /**
+   * Date filter for the map around the photo. Mapillary only: the other services have no such
+   * link param and ignore it.
+   */
+  date?: DateRange | undefined
+}
+
+const mapillaryDateParams = (date: DateRange | undefined) => {
+  const { from, to } = normalizeDateRange(date) ?? {}
+  return [
+    from ? `&dateFrom=${encodeURIComponent(from)}` : '',
+    to ? `&dateTo=${encodeURIComponent(to)}` : '',
+  ].join('')
+}
+
 /**
  * Link to the photo on the provider's site. With a `view` (Mapillary, Panoramax) the site opens at
  * that zoom and pan; a view of another photo is ignored. How much shows around the center still
  * depends on the size of the window the link opens in.
  */
-export const providerExternalLink = (photo: NormalizedPhoto, view?: PhotoView | null): string => {
+export const providerExternalLink = (
+  photo: NormalizedPhoto,
+  view?: PhotoView | null,
+  { date }: ProviderExternalLinkOptions = {},
+): string => {
   const [lng, lat] = photo.lngLat
   const shownView =
     view?.providerId === photo.providerId && view.photoId === photo.photoId ? view : null
@@ -51,7 +71,7 @@ export const providerExternalLink = (photo: NormalizedPhoto, view?: PhotoView | 
   switch (photo.providerId) {
     case 'mapillary': {
       const params = shownView?.providerId === 'mapillary' ? mapillaryViewParams(shownView) : ''
-      return `https://www.mapillary.com/app/?pKey=${encodeURIComponent(photo.photoId)}&focus=photo${params}`
+      return `https://www.mapillary.com/app/?pKey=${encodeURIComponent(photo.photoId)}&focus=photo${params}${mapillaryDateParams(date)}`
     }
     case 'panoramax': {
       const id = encodeURIComponent(photo.photoId)

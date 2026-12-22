@@ -75,12 +75,15 @@
         "tsup": "^8.5.1",
         "typescript": "^7.0.0",
         "vite": "^8.4.0",
+        "zod": "^4.6.5",
       },
       "peerDependencies": {
         "maplibre-gl": "^6",
+        "zod": "^3 || ^4",
       },
       "optionalPeers": [
         "maplibre-gl",
+        "zod",
       ],
     },
     "packages/street-imagery-react": {

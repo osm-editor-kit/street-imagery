@@ -134,6 +134,33 @@ if (opener)
 
 **infra3D** has no public coverage data, so it is an opener only, and the package knows no projects: the host names them, `createStreetImageryConfig({ infra3d: { projects: [{ uid, label, bbox }] } })`. Each project gets its own opener with that `label`. With a `bbox` the opener covers only that area. `buildInfra3dUrl` builds the three link kinds (`jumpTo`, `lookAt`, `imageKey` with optional `pointTo`; they exclude each other). The opener uses `lookAt` without a height: infra3D then looks at the ground at that point from the nearest image (within 100 m). Only people with an infra3D account get past its login page. Its openers have `requiresAccount: true` (all others `false`), so a host can mark the link, e.g. with a lock icon.
 
+## Photo layers in one URL param
+
+Optional entry, needs `zod` 3.25 or newer (it uses the Zod 4 API, `zod/v4`). A schema for the state of the photo layers: providers, style, dates, photo type and the open photo.
+
+```ts
+import {
+  compactStreetImageryParam,
+  createStreetImageryParamSchema,
+  defaultStreetImageryDate,
+} from '@osm-editor-kit/street-imagery/url-param'
+import { z } from 'zod/v4' // with zod 4 also `from 'zod'`
+
+const searchSchema = z.object({
+  photos: createStreetImageryParamSchema(['mapillary', 'panoramax']).optional().catch(undefined),
+})
+
+// Before writing to the URL: drops defaults; `undefined` when nothing is on
+compactStreetImageryParam({ providers: ['mapillary'], style: 'type' }) // { providers: ['mapillary'] }
+
+// The dates for a param without `date`: the last 2 years. `date: {}` means all dates.
+param.date ?? defaultStreetImageryDate()
+```
+
+An invalid part only drops itself, the rest of the link still works: unknown providers are left out one by one, any other invalid field counts as absent. A date range with one invalid end is dropped as a whole.
+
+To open Mapillary with the same dates: `providerExternalLink(photo, view, { date })`.
+
 ## License
 
 MIT

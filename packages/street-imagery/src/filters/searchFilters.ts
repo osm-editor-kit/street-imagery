@@ -2,7 +2,7 @@ import type { ExpressionSpecification } from 'maplibre-gl'
 import type { NormalizedMapFeature, NormalizedPhoto } from '../providers/model'
 
 export type PhotoTypeFilter = 'flat' | 'pano'
-export type DateRange = { from?: string; to?: string }
+export type DateRange = { from?: string | undefined; to?: string | undefined }
 
 const DAY_MS = 86_400_000
 

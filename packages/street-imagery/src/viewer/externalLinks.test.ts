@@ -131,3 +131,24 @@ describe('providerLocationLink', () => {
     expect(parsed.searchParams.get('_mvs')).toBeTruthy()
   })
 })
+
+describe('providerExternalLink with a date filter', () => {
+  const photo: NormalizedPhoto = { ...streetViewPhoto, providerId: 'mapillary', photoId: '1' }
+  const link = 'https://www.mapillary.com/app/?pKey=1&focus=photo'
+
+  it('adds the given ends to a Mapillary link', () => {
+    expect(providerExternalLink(photo, null, { date: { from: '2024-01-01' } })).toBe(
+      `${link}&dateFrom=2024-01-01`,
+    )
+    expect(
+      providerExternalLink(photo, null, { date: { from: '2024-01-01', to: '2025-01-01' } }),
+    ).toBe(`${link}&dateFrom=2024-01-01&dateTo=2025-01-01`)
+    expect(providerExternalLink(photo, null, { date: {} })).toBe(link)
+  })
+
+  it('is ignored by the other providers', () => {
+    expect(providerExternalLink(streetViewPhoto, null, { date: { from: '2024-01-01' } })).toBe(
+      providerExternalLink(streetViewPhoto),
+    )
+  })
+})

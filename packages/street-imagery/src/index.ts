@@ -110,7 +110,11 @@ export {
 } from './filters/dateSlider'
 
 // Viewer: links and photo URLs
-export { providerExternalLink, type PhotoView } from './viewer/externalLinks'
+export {
+  providerExternalLink,
+  type PhotoView,
+  type ProviderExternalLinkOptions,
+} from './viewer/externalLinks'
 export {
   photoFullUrlQueryKey,
   photoThumbnailQueryKey,
