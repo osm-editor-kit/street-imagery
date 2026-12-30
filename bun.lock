@@ -62,7 +62,7 @@
     },
     "packages/street-imagery": {
       "name": "@osm-editor-kit/street-imagery",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "dependencies": {
         "@mapbox/vector-tile": "^3.0.0",
         "@types/geojson": "^7946.0.16",
@@ -88,7 +88,7 @@
     },
     "packages/street-imagery-react": {
       "name": "@osm-editor-kit/street-imagery-react",
-      "version": "1.6.1",
+      "version": "1.7.0",
       "dependencies": {
         "@types/geojson": "^7946.0.16",
       },
