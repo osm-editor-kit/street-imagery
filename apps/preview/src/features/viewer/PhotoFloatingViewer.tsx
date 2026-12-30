@@ -6,6 +6,7 @@ import {
   targetImageToPhoto,
   viewpointFromPoint,
   type NormalizedPhoto,
+  type PhotoView,
 } from '@osm-editor-kit/street-imagery'
 import {
   FloatingPhotoViewer,
@@ -58,6 +59,7 @@ export const PhotoFloatingViewer = () => {
   // The viewers' own attribution and legend are hidden; the footer shows creator, licence and the
   // other details instead. The viewer knows more about a photo than the map tiles do.
   const [viewerPhoto, setViewerPhoto] = useState<NormalizedPhoto | null>(null)
+  const [view, setView] = useState<PhotoView | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const {
     viewpointsEnabled,
@@ -261,7 +263,7 @@ export const PhotoFloatingViewer = () => {
     <>
       {shown ? (
         <PhotoDetailsDialog
-          externalUrl={providerExternalLink(shown)}
+          externalUrl={providerExternalLink(shown, view)}
           open={detailsOpen}
           photo={shown}
           onClose={() => setDetailsOpen(false)}
@@ -326,7 +328,7 @@ export const PhotoFloatingViewer = () => {
               </p>
               <ExternalLink
                 className="shrink-0 text-slate-800 underline-offset-2 hover:underline"
-                href={providerExternalLink(photo)}
+                href={providerExternalLink(photo, view)}
               >
                 {t.opener.openIn(provider.label)}
               </ExternalLink>
@@ -375,6 +377,7 @@ export const PhotoFloatingViewer = () => {
                 setViewerPhoto(loaded)
                 showPhoto(loaded)
               }}
+              onViewerView={setView}
               photo={photo}
             />
           </div>

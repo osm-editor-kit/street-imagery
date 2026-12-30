@@ -1,4 +1,4 @@
-import type { NormalizedPhoto } from '@osm-editor-kit/street-imagery'
+import type { NormalizedPhoto, PhotoView } from '@osm-editor-kit/street-imagery'
 import type { ProviderId } from '@osm-editor-kit/street-imagery'
 import { type MapillaryLookAt, useViewerActions } from '@osm-editor-kit/street-imagery-react'
 import { StreetLevelImageryViewer } from '@osm-editor-kit/street-imagery-react/viewer'
@@ -33,6 +33,8 @@ type ViewerPanelSwitchProps = {
   groupPhotos: NormalizedPhoto[]
   /** Mapillary: full photo data for images reached inside the viewer. */
   onViewerPhoto?: (photo: NormalizedPhoto) => void
+  /** Mapillary, Panoramax: zoom and pan inside the photo, for the links to the provider's site. */
+  onViewerView?: (view: PhotoView) => void
   /** Mapillary 360° photos: open looking this way (suggested view direction). */
   lookAtBearing?: number | null
   /** Mapillary: turn to a place (a map feature) and outline it. */
@@ -52,6 +54,7 @@ export const ViewerPanelSwitch = ({
   photo,
   groupPhotos,
   onViewerPhoto,
+  onViewerView,
   lookAtBearing,
   lookAt,
 }: ViewerPanelSwitchProps) => {
@@ -76,6 +79,7 @@ export const ViewerPanelSwitch = ({
         lookAt={lookAt}
         lookAtBearing={lookAtBearing}
         onViewerPhoto={onViewerPhoto}
+        onViewerView={onViewerView}
         photo={photo}
       />
     )

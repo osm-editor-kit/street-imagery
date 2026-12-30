@@ -57,6 +57,7 @@ export const PanoramaxPanel = ({
   const actions = useViewerActions()
   const initialPhotoIdRef = useRef(photo.photoId)
   const [shownPhoto, setShownPhoto] = useState<NormalizedPhoto | null>(null)
+  const [shownView, setShownView] = useState<PhotoView | null>(null)
   // Callbacks may change identity every render; the viewer must not remount for that.
   const emitPhotoSelected = useEffectEvent(onPhotoSelected)
   const emitEaseMapToPoint = useEffectEvent(onEaseMapToPoint)
@@ -190,8 +191,12 @@ export const PanoramaxPanel = ({
     [actions],
   )
 
-  const emitViewerView = useEffectEvent((view: PhotoView) => onViewerView?.(view))
-  const reportsView = onViewerView !== undefined
+  const emitViewerView = useEffectEvent((view: PhotoView) => {
+    setShownView(view)
+    onViewerView?.(view)
+  })
+  // The link in the attribution line needs the view, too.
+  const reportsView = onViewerView !== undefined || !hideAttribution
   useEffect(
     function reportViewInPhoto() {
       const viewer = viewerRef.current
@@ -257,7 +262,7 @@ export const PanoramaxPanel = ({
         <div className="absolute right-0 bottom-0 flex gap-1.5 rounded-tl bg-black/50 px-1.5 py-0.5 text-[11px] leading-4 text-white">
           <a
             className="underline-offset-2 hover:underline"
-            href={providerExternalLink(attribution)}
+            href={providerExternalLink(attribution, shownView)}
             rel="noreferrer"
             target="_blank"
           >

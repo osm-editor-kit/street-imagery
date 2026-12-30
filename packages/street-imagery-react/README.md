@@ -181,7 +181,7 @@ const [view, setView] = useState<PhotoView | null>(null)
 
 ## One open photo, kept in the URL
 
-For a host that keeps the open photo as `{ provider, id, sequence? }`, without suggested views and history. `StreetImageryPhotoViewer` is the floating viewer with a footer: date, creator, licence, and a link to the photo on the provider's site. Render it next to `<Map>`, in a positioned box of the same size, inside a react-map-gl `MapProvider`.
+For a host that keeps the open photo as `{ provider, id, sequence? }`, without suggested views and history. `StreetImageryPhotoViewer` is the floating viewer with a footer: date, creator, licence, and a link that opens the photo on the provider's site with the same zoom and pan. Render it next to `<Map>`, in a positioned box of the same size, inside a react-map-gl `MapProvider`.
 
 ```tsx
 import { useShownStreetImageryPhoto } from '@osm-editor-kit/street-imagery-react'

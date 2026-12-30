@@ -1,4 +1,10 @@
-import { providerById, providerExternalLink, type DateRange } from '@osm-editor-kit/street-imagery'
+import {
+  providerById,
+  providerExternalLink,
+  type DateRange,
+  type PhotoView,
+} from '@osm-editor-kit/street-imagery'
+import { useState } from 'react'
 import { useMap } from 'react-map-gl/maplibre'
 import { PhotoDate } from '../i18n/PhotoDate'
 import { useStreetImageryI18n } from '../i18n/StreetImageryLocaleProvider'
@@ -42,7 +48,8 @@ export type StreetImageryPhotoViewerProps = ShownStreetImageryPhotoOptions & {
 /**
  * One photo in a box floating over the map, for hosts that keep the open photo as provider and id
  * (e.g. in the URL): no suggested views, no history. The footer shows date, creator and licence
- * and links to the photo on the provider's site. Renders nothing while there is no photo.
+ * and links to the photo on the provider's site, with the zoom and pan shown here. Renders nothing
+ * while there is no photo.
  */
 export const StreetImageryPhotoViewer = ({
   mapId,
@@ -67,6 +74,7 @@ export const StreetImageryPhotoViewer = ({
   const viewerActions = useViewerActions()
   const { setViewerPhoto } = useViewerPhotoActions()
   const viewerPhoto = useViewerPhoto()
+  const [view, setView] = useState<PhotoView | null>(null)
 
   if (!photo) {
     return null
@@ -81,6 +89,7 @@ export const StreetImageryPhotoViewer = ({
   const close = () => {
     onPhotoChange(undefined)
     setViewerPhoto(null)
+    setView(null)
     viewerActions.reset()
   }
 
@@ -112,7 +121,7 @@ export const StreetImageryPhotoViewer = ({
           <span className="flex-none">
             <a
               className={linkClassName}
-              href={providerExternalLink(photo, null, { date })}
+              href={providerExternalLink(photo, view, { date })}
               rel="noopener noreferrer"
               target="_blank"
             >
@@ -141,6 +150,7 @@ export const StreetImageryPhotoViewer = ({
               map?.easeTo({ center: loaded.lngLat })
             }
           }}
+          onViewerView={setView}
           photo={photo}
         />
       </div>
