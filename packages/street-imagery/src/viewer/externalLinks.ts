@@ -17,6 +17,11 @@ export type PhotoView =
       y: number
       /** Zoom of mapillary-js and of mapillary.com: `0` to `3`, each step doubles the size. */
       zoom: number
+      /**
+       * Compass direction of the view center in degrees. `null` when the photo has none. The link
+       * and `initialView` do not need it.
+       */
+      heading?: number | null | undefined
     }
   | {
       providerId: 'panoramax'

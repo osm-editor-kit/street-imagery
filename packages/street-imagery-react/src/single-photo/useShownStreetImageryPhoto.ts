@@ -1,13 +1,10 @@
-import {
-  fetchMapillaryImages,
-  type NormalizedPhoto,
-  type ProviderId,
-} from '@osm-editor-kit/street-imagery'
+import type { NormalizedPhoto, ProviderId } from '@osm-editor-kit/street-imagery'
 import { useQuery } from '@tanstack/react-query'
 import { useAllProviderPhotos } from '../hooks/useAllProviderPhotos'
 import { useMapViewportBbox } from '../hooks/useMapViewportBbox'
 import type { StreetImageryPhotoRef } from '../types'
-import { isPhotoOfRef, mapillaryImageToPhoto, photosOfSequence } from './singlePhoto'
+import { fetchPhotoOfRef } from './fetchPhotoOfRef'
+import { isPhotoOfRef, photosOfSequence } from './singlePhoto'
 import { usePreviousViewerPhoto, useViewerPhoto } from './useViewerPhotoStore'
 
 export type ShownStreetImageryPhotoOptions = {
@@ -23,8 +20,8 @@ export type ShownStreetImageryPhotoOptions = {
 
 /**
  * The data (position, date …) of a photo the host knows only by its id. It comes from the photos
- * loaded for the map, or from `StreetImageryPhotoViewer` once it has loaded the photo. A Mapillary
- * photo that is in neither (from a shared link) is looked up by its id.
+ * loaded for the map, or from `StreetImageryPhotoViewer` once it has loaded the photo. A photo
+ * that is in neither (from a shared link) is looked up by its id.
  *
  * `StreetImageryPhotoViewer` uses it too; call it for the `selectedPhoto` of the map layers.
  */
@@ -49,14 +46,11 @@ export const useShownStreetImageryPhoto = ({
     [viewerPhoto, previousPhoto].find((photo) => isPhotoOfRef(photo, ref)) ??
     null
 
-  const mapillaryId = ref?.provider === 'mapillary' && !loadedPhoto ? ref.id : null
+  const missing = loadedPhoto ? null : ref
   const { data: lookedUpPhoto } = useQuery({
-    queryKey: ['mapillary-photo-by-id', mapillaryId],
-    queryFn: async ({ signal }) => {
-      const [image] = await fetchMapillaryImages(mapillaryId ? [mapillaryId] : [], signal)
-      return mapillaryImageToPhoto(image)
-    },
-    enabled: mapillaryId != null,
+    queryKey: ['street-imagery-photo-by-id', missing?.provider, missing?.id],
+    queryFn: ({ signal }) => (missing ? fetchPhotoOfRef(missing, signal) : null),
+    enabled: missing != null,
     staleTime: Infinity,
   })
 

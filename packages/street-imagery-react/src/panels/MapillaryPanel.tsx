@@ -27,6 +27,12 @@ type MapillaryPanelProps = {
    * it to `providerExternalLink` for a link that opens the same view.
    */
   onViewerView?: (view: PhotoView) => void
+  /**
+   * Open the photo with this view, e.g. a stored one of `onViewerView`. Ignored while another
+   * photo is shown. A new object turns the photo that is already open again; the same object is
+   * used only once, so keep it stable between renders. Wins over `lookAt` and `lookAtBearing`.
+   */
+  initialView?: PhotoView | null
   /** 360° photos: turn the view to this map bearing when `photo` opens (e.g. a suggested view). */
   lookAtBearing?: number | null
   /**
@@ -54,6 +60,7 @@ export const MapillaryPanel = ({
   onEaseMapToPoint,
   onViewerPhoto,
   onViewerView,
+  initialView,
   lookAtBearing,
   lookAt,
   outlines,
@@ -72,7 +79,23 @@ export const MapillaryPanel = ({
   // Callbacks may change identity every render; the viewer must not remount for that.
   const emitPhotoSelected = useEffectEvent(onPhotoSelected)
   const emitEaseMapToPoint = useEffectEvent(onEaseMapToPoint)
+  const appliedViewRef = useRef<PhotoView | null>(null)
+  /** Whether there is a view for this image; it is set once. */
+  const applyInitialView = useEffectEvent((viewer: Viewer, image: ViewerImageEvent['image']) => {
+    if (initialView?.providerId !== 'mapillary' || initialView.photoId !== image.id) {
+      return false
+    }
+    if (appliedViewRef.current !== initialView) {
+      appliedViewRef.current = initialView
+      viewer.setCenter([initialView.x, initialView.y])
+      viewer.setZoom(initialView.zoom)
+    }
+    return true
+  })
   const turnToWantedBearing = useEffectEvent((viewer: Viewer, image: ViewerImageEvent['image']) => {
+    if (applyInitialView(viewer, image)) {
+      return
+    }
     if (image.id !== photo.photoId) {
       return
     }
@@ -240,12 +263,15 @@ export const MapillaryPanel = ({
         return undefined
       }
       const read = async (): Promise<PhotoView> => {
-        const [image, [x = 0.5, y = 0.5], zoom] = await Promise.all([
+        const [image, [x = 0.5, y = 0.5], zoom, { bearing }] = await Promise.all([
           viewer.getImage(),
           viewer.getCenter(),
           viewer.getZoom(),
+          viewer.getPointOfView(),
         ])
-        return { providerId: 'mapillary', photoId: image.id, x, y, zoom }
+        const hasCompass = (image.computedCompassAngle ?? image.compassAngle) != null
+        const heading = hasCompass ? bearing : null
+        return { providerId: 'mapillary', photoId: image.id, x, y, zoom, heading }
       }
       return watchMapillaryJsView(viewer, read, (view) => emitViewerView(view))
     },
@@ -270,6 +296,20 @@ export const MapillaryPanel = ({
       }
     },
     [actions, photo.photoId],
+  )
+
+  useEffect(
+    function applyNewInitialView() {
+      const viewer = viewerRef.current
+      if (!viewer || !initialView) {
+        return
+      }
+      void viewer
+        .getImage()
+        .then((image) => applyInitialView(viewer, image))
+        .catch(() => {})
+    },
+    [initialView],
   )
 
   // Primitive key, so a new `lookAt` object with the same target does not turn the view again.

@@ -11,6 +11,7 @@ import {
   type SequenceContract,
   type SpatialImagesContract,
 } from 'mapillary-js'
+import { fetchPanoramaxItems } from './fetchPanoramaxItems'
 import {
   isPanoramaxItemSpherical,
   panoramaxItemFocal,
@@ -39,6 +40,11 @@ const fetchFile = async (url: string) => {
     throw new Error(`Panoramax picture file: HTTP ${response.status}`)
   }
   return response
+}
+
+/** The viewer rejects `abort` on every photo change; unhandled, that is an error on the page. */
+const ignoreAbort = (abort: Promise<void> | undefined) => {
+  abort?.catch(() => {})
 }
 
 const TILE_PREFIX = 'panoramax-tile:'
@@ -108,7 +114,9 @@ export class PanoramaxDataProvider extends DataProviderBase {
   }
 
   // The viewer asks for the same file more than once while it starts; one download serves all.
-  override getImageBuffer(url: string): Promise<ArrayBuffer> {
+  // It is not cancelled when the viewer aborts: another request may wait for it.
+  override getImageBuffer(url: string, abort?: Promise<void>): Promise<ArrayBuffer> {
+    ignoreAbort(abort)
     const running = this.imageBuffers.get(url)
     if (running) {
       return running
@@ -184,11 +192,13 @@ export class PanoramaxDataProvider extends DataProviderBase {
     return picture
   }
 
-  override getMesh(): Promise<MeshContract> {
+  override getMesh(_url: string, abort?: Promise<void>): Promise<MeshContract> {
+    ignoreAbort(abort)
     return Promise.resolve({ faces: [], vertices: [] })
   }
 
-  override getCluster(url: string): Promise<ClusterContract> {
+  override getCluster(url: string, abort?: Promise<void>): Promise<ClusterContract> {
+    ignoreAbort(abort)
     return Promise.resolve({ id: url, points: {}, reference: { lat: 0, lng: 0, alt: 0 } })
   }
 
@@ -198,15 +208,9 @@ export class PanoramaxDataProvider extends DataProviderBase {
     ]
     for (let start = 0; start < missing.length; start += IDS_PER_REQUEST) {
       const ids = missing.slice(start, start + IDS_PER_REQUEST)
-      const request = fetch(`${this.endpoint}/search?ids=${ids.join(',')}&limit=${ids.length}`)
-        .then((response) => {
-          if (!response.ok) {
-            throw new Error(`Panoramax search: HTTP ${response.status}`)
-          }
-          return response.json() as Promise<{ features?: PanoramaxItem[] }>
-        })
-        .then((result) => {
-          for (const item of result.features ?? []) {
+      const request = fetchPanoramaxItems(this.endpoint, ids)
+        .then((items) => {
+          for (const item of items) {
             this.items.set(item.id, item)
           }
         })

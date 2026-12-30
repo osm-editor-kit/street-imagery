@@ -12,8 +12,14 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { StreetImageryPhotoSelection } from '../types'
 import { useViewerActions } from '../useViewerStore'
 import { PanoramaxDataProvider } from './panoramaxDataProvider'
-import { panoramaxItemFieldOfView, panoramaxPhotoFromItem } from './panoramaxItem'
-import { panoramaxZoomLevel, watchMapillaryJsView } from './photoView'
+import {
+  isPanoramaxItemSpherical,
+  panoramaxItemFieldOfView,
+  panoramaxItemFocal,
+  panoramaxItemSize,
+  panoramaxPhotoFromItem,
+} from './panoramaxItem'
+import { mapillaryJsViewOfPanoramax, panoramaxZoomLevel, watchMapillaryJsView } from './photoView'
 
 export type PanoramaxPanelProps = {
   photo: NormalizedPhoto
@@ -27,6 +33,12 @@ export type PanoramaxPanelProps = {
    * it to `providerExternalLink` for a link that opens the same view.
    */
   onViewerView?: (view: PhotoView) => void
+  /**
+   * Open the photo with this view, e.g. a stored one of `onViewerView`. Ignored while another
+   * photo is shown. A new object turns the photo that is already open again; the same object is
+   * used only once, so keep it stable between renders.
+   */
+  initialView?: PhotoView | null
   /**
    * Hide the line with creator and licence. The host must then show both itself, from
    * `onViewerPhoto`.
@@ -44,6 +56,7 @@ export const PanoramaxPanel = ({
   onEaseMapToPoint,
   onViewerPhoto,
   onViewerView,
+  initialView,
   hideAttribution = false,
 }: PanoramaxPanelProps) => {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -64,6 +77,37 @@ export const PanoramaxPanel = ({
   const emitViewerPhoto = useEffectEvent((viewerPhoto: NormalizedPhoto) =>
     onViewerPhoto?.(viewerPhoto),
   )
+
+  const appliedViewRef = useRef<PhotoView | null>(null)
+  const applyInitialView = useEffectEvent((viewer: Viewer, imageId: string) => {
+    const item = dataProviderRef.current?.getItem(imageId)
+    const container = containerRef.current
+    if (
+      !item ||
+      !container ||
+      initialView?.providerId !== 'panoramax' ||
+      initialView.photoId !== imageId ||
+      appliedViewRef.current === initialView
+    ) {
+      return
+    }
+    appliedViewRef.current = initialView
+    const view = mapillaryJsViewOfPanoramax(
+      initialView,
+      {
+        isPano: isPanoramaxItemSpherical(item),
+        heading: item.properties?.['view:azimuth'] ?? 0,
+        horizontalFov: panoramaxItemFieldOfView(item),
+        focal: panoramaxItemFocal(item),
+        size: panoramaxItemSize(item),
+      },
+      container.clientWidth / container.clientHeight,
+    )
+    if (view) {
+      viewer.setCenter(view.center)
+      viewer.setZoom(view.zoom)
+    }
+  })
 
   useEffect(
     function resetViewerStoreOnProviderChange() {
@@ -125,6 +169,7 @@ export const PanoramaxPanel = ({
           return
         }
         const viewerPhoto = panoramaxPhotoFromItem(item)
+        applyInitialView(viewer, image.id)
 
         emitPhotoSelected({
           provider: 'panoramax',
@@ -245,6 +290,20 @@ export const PanoramaxPanel = ({
       }
     },
     [actions, photo.photoId],
+  )
+
+  useEffect(
+    function applyNewInitialView() {
+      const viewer = viewerRef.current
+      if (!viewer || !initialView) {
+        return
+      }
+      void viewer
+        .getImage()
+        .then((image) => applyInitialView(viewer, image.id))
+        .catch(() => {})
+    },
+    [initialView],
   )
 
   const attribution = hideAttribution ? null : shownPhoto

@@ -27,6 +27,17 @@ const noop = () => {}
 export type StreetImageryPhotoViewerProps = ShownStreetImageryPhotoOptions & {
   /** The viewer moved on to another photo, or was closed (`undefined`). */
   onPhotoChange: (photo: StreetImageryPhotoRef | undefined) => void
+  /**
+   * The view inside the photo (zoom, pan, compass direction), once it has stopped moving and when
+   * the photo changes. Store it to open the photo with `initialView` later.
+   */
+  onViewChange?: ((view: PhotoView) => void) | undefined
+  /**
+   * Open the photo with this view. Ignored while its `photoId` is not the shown photo, so `photo`
+   * and `initialView` can change together. A new object turns the photo that is already open again;
+   * the same object is used only once, so keep it stable between renders.
+   */
+  initialView?: PhotoView | null | undefined
   /** Date filter of the map; the link to Mapillary opens with it. */
   date?: DateRange | undefined
   /** Replaces the classes of the box around the photo. Default: `px-2`. */
@@ -57,6 +68,8 @@ export const StreetImageryPhotoViewer = ({
   providers,
   photo: ref,
   onPhotoChange,
+  onViewChange,
+  initialView,
   date,
   bodyClassName = 'px-2',
   footerClassName = 'flex items-center justify-between gap-3 text-xs',
@@ -150,7 +163,11 @@ export const StreetImageryPhotoViewer = ({
               map?.easeTo({ center: loaded.lngLat })
             }
           }}
-          onViewerView={setView}
+          onViewerView={(shownView) => {
+            setView(shownView)
+            onViewChange?.(shownView)
+          }}
+          initialView={initialView}
           photo={photo}
         />
       </div>

@@ -7,6 +7,7 @@ import { format, subYears } from 'date-fns'
 import { z } from 'zod/v4'
 import { isIsoDate, type DateRange, type PhotoTypeFilter } from '../filters/searchFilters'
 import type { ProviderId } from '../providers/model'
+import type { PhotoView } from '../viewer/externalLinks'
 
 export const STREET_IMAGERY_STYLE_IDS = ['type', 'age'] as const
 /** Colour the photos by type (flat, 360°) or by age. */
@@ -71,6 +72,25 @@ export const createStreetImageryParamSchema = <const Id extends ProviderId>(
   // It reads any object; what a host writes should be a valid param.
   return schema as z.ZodType<StreetImageryParam<Id>, Partial<StreetImageryParam<Id>>>
 }
+
+/** Checks a stored `PhotoView`, e.g. one saved as JSON, before it goes to `initialView`. */
+export const photoViewSchema: z.ZodType<PhotoView> = z.discriminatedUnion('providerId', [
+  z.object({
+    providerId: z.literal('mapillary'),
+    photoId: z.string().min(1),
+    x: z.number(),
+    y: z.number(),
+    zoom: z.number(),
+    heading: z.number().nullable().optional(),
+  }),
+  z.object({
+    providerId: z.literal('panoramax'),
+    photoId: z.string().min(1),
+    heading: z.number(),
+    pitch: z.number(),
+    zoom: z.number(),
+  }),
+])
 
 /** The param when it is not in the URL: no photos on the map. */
 export const DEFAULT_STREET_IMAGERY_PARAM: StreetImageryParam<never> = { providers: [] }

@@ -159,6 +159,8 @@ param.date ?? defaultStreetImageryDate()
 
 An invalid part only drops itself, the rest of the link still works: unknown providers are left out one by one, any other invalid field counts as absent. A date range with one invalid end is dropped as a whole.
 
+`photoViewSchema` checks a stored `PhotoView` (zoom and pan inside a photo) before it goes to `initialView` of the viewer.
+
 To open Mapillary with the same dates: `providerExternalLink(photo, view, { date })`.
 
 ## License

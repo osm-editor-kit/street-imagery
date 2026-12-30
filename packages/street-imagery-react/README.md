@@ -169,7 +169,9 @@ const [view, setView] = useState<PhotoView | null>(null)
 <a href={providerExternalLink(photo, view)}>Open on Mapillary</a>
 ```
 
-`onViewerView` runs when the view has stopped moving and when the photo changes, not during a drag, for Mapillary (`x`, `y`, `zoom`) and Panoramax (`heading`, `pitch`, `zoom`). A view of another photo is ignored by the link. What a link shows also depends on the size of the window it opens in. Panoramax in the default panel: the viewers differ, so direction and height of the view carry over, not every pixel.
+`onViewerView` runs when the view has stopped moving and when the photo changes, not during a drag, for Mapillary (`x`, `y`, `zoom`, and the compass direction as `heading`, `null` for a photo without one) and Panoramax (`heading`, `pitch`, `zoom`). A view of another photo is ignored by the link. What a link shows also depends on the size of the window it opens in. Panoramax in the default panel: the viewers differ, so direction and height of the view carry over, not every pixel.
+
+To open a photo with a stored view, pass it as `initialView`. It is ignored while another photo is shown, so photo and view can change together. A new object turns the photo that is already open again; the same object is used only once and never pulls back a view the user has turned, so keep it stable between renders. Check stored JSON with `photoViewSchema` of `@osm-editor-kit/street-imagery/url-param`. `PanoramaxWebViewerPanel` does not support `initialView`.
 
 **Styles:** the viewer panels import the CSS of `mapillary-js`, so your bundler must handle CSS imports.
 
@@ -193,6 +195,8 @@ import { StreetImageryPhotoViewer } from '@osm-editor-kit/street-imagery-react/v
   providers={providers} // providers that are on the map
   photo={photo} // nothing is shown without it
   onPhotoChange={setPhoto} // the viewer moved on, or `undefined`: it was closed
+  onViewChange={setView} // optional: the view inside the photo, to store it
+  initialView={storedView} // optional: open the photo with a stored view
   date={date} // optional: the link to Mapillary opens with this filter
   storageKey="my-app-photo-viewer"
   linkClassName="text-blue-700 hover:underline"
@@ -207,7 +211,7 @@ const { photo: selectedPhoto } = useShownStreetImageryPhoto({
 })
 ```
 
-- The photo's data comes from the photos on the map or from the viewer. A Mapillary photo that is in neither (a shared link) is looked up by its id. A Panoramax photo only shows once the map has loaded it.
+- The photo's data comes from the photos on the map or from the viewer. A photo that is in neither (a shared link) is looked up by its id.
 - When the viewer moves on to another photo, the map pans there.
 - `bodyClassName`, `footerClassName` and `linkClassName` replace the default classes. `defaultPosition`, `position`, `minVisibleShare`, `resizeHandleColor`, `storageKey` and `titleActions` go to `FloatingPhotoViewer`.
 - A schema for the whole state (providers, style, dates, photo type, open photo) as one URL param is in `@osm-editor-kit/street-imagery/url-param`. Its `photo` fits here when the providers of the schema are `mapillary` and `panoramax`; the viewer shows no others.

@@ -4,6 +4,7 @@ import {
   createStreetImageryParamSchema,
   DEFAULT_STREET_IMAGERY_PARAM,
   defaultStreetImageryDate,
+  photoViewSchema,
   type StreetImageryParam,
 } from './index'
 
@@ -93,4 +94,32 @@ test('defaultStreetImageryDate goes back 2 years, or as many as given', () => {
   const now = new Date(2026, 5, 15)
   expect(defaultStreetImageryDate({ now })).toEqual({ from: '2024-06-15' })
   expect(defaultStreetImageryDate({ now, maxAgeYears: 5 })).toEqual({ from: '2021-06-15' })
+})
+
+describe('photoViewSchema', () => {
+  const mapillary = { providerId: 'mapillary', photoId: '1', x: 0.2, y: 0.5, zoom: 2.5 }
+  const panoramax = { providerId: 'panoramax', photoId: 'a', heading: 45, pitch: -5, zoom: 30 }
+
+  test('keeps the views of both providers, through JSON', () => {
+    for (const view of [
+      mapillary,
+      { ...mapillary, heading: 45 },
+      { ...mapillary, heading: null },
+      panoramax,
+    ]) {
+      expect(photoViewSchema.parse(JSON.parse(JSON.stringify(view)))).toEqual(view as never)
+    }
+  })
+
+  test('fails for other providers, missing and invalid numbers', () => {
+    for (const view of [
+      { ...mapillary, providerId: 'kartaview' },
+      { ...mapillary, x: undefined },
+      { ...panoramax, zoom: Number.NaN },
+      { ...panoramax, photoId: '' },
+      null,
+    ]) {
+      expect(photoViewSchema.safeParse(view).success).toBe(false)
+    }
+  })
 })

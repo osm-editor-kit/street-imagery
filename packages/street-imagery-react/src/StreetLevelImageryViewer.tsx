@@ -30,6 +30,13 @@ type StreetLevelImageryViewerProps = {
    * same view on the provider's site.
    */
   onViewerView?: (view: PhotoView) => void
+  /**
+   * Mapillary, Panoramax: open the photo with this view, e.g. a stored one of `onViewerView`.
+   * Ignored while another photo is shown. A new object turns the photo that is already open again;
+   * the same object is used only once, so keep it stable between renders. Wins over `lookAt` and
+   * `lookAtBearing`. Not supported by `PanoramaxWebViewerPanel`.
+   */
+  initialView?: PhotoView | null
   /** Mapillary 360° photos: initial view bearing (e.g. a suggested view direction). */
   lookAtBearing?: number | null
   /** Mapillary: turn and zoom to a place (sign, traffic light, junction); wins over `lookAtBearing`. */
@@ -65,6 +72,7 @@ export const StreetLevelImageryViewer = ({
   onEaseMapToPoint,
   onViewerPhoto,
   onViewerView,
+  initialView,
   lookAtBearing,
   lookAt,
   outlines,
@@ -84,6 +92,7 @@ export const StreetLevelImageryViewer = ({
           outlines={outlines}
           onViewerPhoto={onViewerPhoto}
           onViewerView={onViewerView}
+          initialView={initialView}
           photo={photo}
         />
       </Suspense>
@@ -99,6 +108,7 @@ export const StreetLevelImageryViewer = ({
           hideAttribution={hideAttribution}
           onViewerPhoto={onViewerPhoto}
           onViewerView={onViewerView}
+          initialView={initialView}
           onEaseMapToPoint={onEaseMapToPoint}
           onPhotoSelected={onPhotoSelected}
           photo={photo}
