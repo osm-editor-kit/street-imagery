@@ -88,7 +88,7 @@
     },
     "packages/street-imagery-react": {
       "name": "@osm-editor-kit/street-imagery-react",
-      "version": "1.6.0",
+      "version": "1.6.1",
       "dependencies": {
         "@types/geojson": "^7946.0.16",
       },
